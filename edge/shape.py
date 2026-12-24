@@ -17,6 +17,8 @@ GENERAL = "General info"
 GENERAL_GROUPS = {"host": "Host", "system": "Host", "os": "Host", "cpu": "CPU", "memory": "Memory", "mem": "Memory"}
 MAX_FIELDS, MAX_ROWS, MAX_DEPTH = 400, 500, 6
 OTHER = "other_services"   # what else runs on a host; only the All services tab shows it
+UNITS_OF = "service_units"   # {service name: systemd service}, kept from older host scripts
+CONFIG_FILE = re.compile(r"\.(ya?ml|properties|xml|conf|cfg|json)$", re.I)
 HOT = 80  # percent; above this the list shows amber
 
 LABELS = {
@@ -96,7 +98,7 @@ def discover(data: Dict[str, Any]) -> List[dict]:
 
     def walk(node, path):
         for key, value in node.items():
-            if not path and (key == "from_old_script" or key == OTHER and "agent" in data):
+            if not path and (key in ("from_old_script", UNITS_OF) or key == OTHER and "agent" in data):
                 continue  # Edge's own mark, see upgrade.py, and the rest of the services
             here = path + [str(key)]
             if isinstance(value, dict) and len(here) < MAX_DEPTH:
@@ -183,8 +185,22 @@ def list_rows(field: dict, data: Any) -> List[dict]:
         seen[key] = seen.get(key, 0) + 1
         if seen[key] > 1:
             key = "%s_%d" % (key, seen[key])
-        out.append({"key": key, "cells": {c["id"]: plain(row.get(c["key"])) for c in field["columns"]}})
+        cells = {c["id"]: plain(row.get(c["key"])) for c in field["columns"]}
+        if field["path"] == ["services"] and row.get("type") == "Java" and column_id("name") in cells:
+            cells[column_id("name")] = java_name(row, data)  # the key stays, so ticks and edits do too
+        out.append({"key": key, "cells": cells})
     return out
+
+
+def java_name(row: dict, data: dict) -> Any:
+    """The host script can take a config file such as bootstrap.yml for the name. Its systemd service or port says more."""
+    name = plain(row.get("name"))
+    if not isinstance(name, str) or not CONFIG_FILE.search(name):
+        return name
+    units, ports = data.get(UNITS_OF), str(row.get("ports") or "")
+    if isinstance(units, dict) and units.get(name):
+        return units[name]
+    return "Java on port%s %s" % ("s" if "," in ports else "", ports) if ports else name
 
 
 def rows_of(field: dict, data: Any, kept: Optional[List[str]]) -> List[dict]:

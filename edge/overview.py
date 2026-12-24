@@ -4,9 +4,6 @@ from typing import Any, Dict, List, Optional
 from . import shape
 
 TYPES = ["Java", "Python", "Node.js", "Nginx", "Geth"]
-TOWER = 500       # pixels for the whole memory of the host
-SMALLEST = 26     # a small part stays tall enough to read
-MOST = 12         # services drawn one by one; smaller ones share a part
 
 
 def _gb(value: float) -> str:
@@ -27,7 +24,10 @@ def build(tabs: List[dict]) -> Optional[dict]:
     """What the tab draws, or None when the server has nothing to draw. Edited values count."""
     values, num = _values(tabs), shape.number
     services = [_service(c) for c in _rows(tabs, "services") if "name" in c]
-    services.sort(key=lambda s: (s["order"], -(s["gb"] or 0), s["name"].lower()))
+    services.sort(key=lambda s: (-(s["gb"] or 0), s["order"], s["name"].lower()))
+    biggest = max((s["gb"] or 0 for s in services), default=0) or 1
+    for s in services:
+        s["share"] = round((s["gb"] or 0) / biggest * 100)
     out = {"cpu": _cpu(values), "memory": _memory(values, services), "services": services,
            "disks": _disks(_rows(tabs, "disks")),
            "types": [(t, _css(t)) for t in TYPES + ["Other"] if any(s["type"] == t for s in services)]}
@@ -40,12 +40,15 @@ def _css(kind: str) -> str:
 
 def _service(cells: Dict[str, dict]) -> dict:
     kind = cells["type"]["raw"] if "type" in cells else ""
+    heap = {k: cells[k]["text"] if cells[k]["value"] not in (None, "") else "not set" if cells[k]["text"] else ""
+            for k in ("xms_mb", "xmx_mb") if k in cells}
     used = shape.number(cells["memory_used_mb"]["value"]) if "memory_used_mb" in cells else None
     top = shape.number(cells["xmx_mb"]["value"]) if "xmx_mb" in cells else None
     return {"name": cells["name"]["text"], "type": kind or "Service", "css": _css(kind),
             "order": TYPES.index(kind) if kind in TYPES else len(TYPES),
-            "ports": cells["ports"]["raw"] if "ports" in cells else "", "heap": shape.heap_text(cells),
-            "gb": used / 1024 if used else None, "max_gb": top / 1024 if top else None}
+            "ports": cells["ports"]["raw"] if "ports" in cells else "", "min": heap.get("xms_mb", ""), "max": heap.get("xmx_mb", ""),
+            "text": _gb(used / 1024) if used is not None else "not known",
+            "gb": used / 1024 if used is not None else None, "max_gb": top / 1024 if top else None}
 
 
 def _cpu(values) -> Optional[dict]:
@@ -67,22 +70,17 @@ def _memory(values, services: List[dict]) -> Optional[dict]:
     total, used = (shape.number(values.get(("memory", k))) for k in ("total_gb", "used_gb"))
     if not total or used is None:
         return None
-    known = sorted((s for s in services if s["gb"]), key=lambda s: -s["gb"])
-    drawn, small = known[:MOST], known[MOST:]
-    parts = [{"name": s["name"], "note": ", ".join(filter(None, (s["type"], s["heap"]))), "gb": s["gb"], "css": s["css"]}
-             for s in services if any(s is d for d in drawn)]
-    if small:
-        parts.append({"name": "%d smaller services" % len(small), "note": "", "gb": sum(s["gb"] for s in small), "css": "t-other"})
-    mine = sum(p["gb"] for p in parts)
-    parts.insert(0, {"name": "Free", "note": "", "gb": max(0.0, total - used), "css": "t-free"})
-    if used > mine:
-        parts.append({"name": "Everything else", "note": "system and services not kept", "gb": used - mine, "css": "t-rest"})
-    whole = sum(p["gb"] for p in parts) or 1
+    parts = [{"name": s["name"], "gb": s["gb"], "css": s["css"], "text": s["text"]} for s in services if s["gb"]]
+    rest, free = max(0.0, used - sum(p["gb"] for p in parts)), max(0.0, total - used)
+    for name, gb, css in (("Everything else", rest, "t-rest"), ("Free", free, "t-free")):
+        if gb:
+            parts.append({"name": name, "gb": gb, "css": css, "text": _gb(gb)})
     for p in parts:
-        p.update(text=_gb(p["gb"]), height=max(SMALLEST, round(p["gb"] / whole * TOWER)))
+        p["width"] = round(p["gb"] / total * 100, 2)
     java = [s for s in services if s["type"] == "Java" and s["gb"] and s["max_gb"]]
     percent = used / total * 100
     return {"percent": round(percent), "hot": percent > shape.HOT, "used": _gb(used), "total": _gb(total), "parts": parts,
+            "rest": _gb(rest) if rest else "", "free": _gb(free),
             "java_now": _gb(sum(s["gb"] for s in java)) if java else "",
             "java_max": _gb(sum(s["max_gb"] for s in java)) if java else ""}
 

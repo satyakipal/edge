@@ -303,10 +303,35 @@ def test_overview(admin, viewer, db, host):
     part = page[page.index('id="tab-overview"'):page.index('id="tab-1"')]
     words = " ".join(re.sub(r"<[^>]+>", " ", part).split())
     assert "50% 16 GB of 32 GB in use" in words and "Free 16 GB" in words
-    assert "orders Java, min 1 GB, max 4 GB 3 GB" in words and "shop.py Python 512 MB" in words
+    assert "orders Java 8080 1 GB 4 GB 3 GB" in words and "shop.py Python 8200 512 MB" in words
     assert "Everything else system and services not kept 12.5 GB" in words and "gone.js" not in words
-    assert "12.5% about 1 of 8 cores busy" in words and "/ 91%" in words and "orders 8080" in words
+    assert "12.5% about 1 of 8 cores busy" in words and "/ 91%" in words
     assert "style=" not in part  # the content security policy would block it
+
+
+def test_config_file_taken_for_a_java_name(admin, viewer, editor, db, added, host):
+    """Some hosts send bootstrap.yml as the name of a service. Ticks and typed names must survive a better name."""
+    url = "/servers/%s" % added["_id"]
+    host.data["services"].append(service("bootstrap.yml", "Java", "8888", used=90))
+    editor.post(url + "/read")
+    assert "Java on port 8888" in viewer.get(url) and "bootstrap.yml" not in viewer.get(url)
+
+    # Scripts up to 1.2 also send the systemd service
+    row = dict(listens_on="", status="Running", user="x")
+    host.data["services"] = [dict(row, name="bootstrap.yml", port=8888, unit="settings-api"), dict(row, name="tomcat-orders", port=8080, unit="")]
+    host.data["java"] = [dict(name=n, xms_mb=1, xmx_mb=2, memory_used_mb=3, user="x", ports=p, pid=1)
+                         for n, p in (("bootstrap.yml", "8888"), ("tomcat-orders", "8080"))]
+    editor.post(url + "/read")
+    page = viewer.get(url)
+    assert "settings-api" in page and "Java on port" not in page and "settings-api 8888" in viewer.get("/?q=settings-api")
+    fields = fields_of(editor.get(url + "/edit"))
+    editor.send(url + "/edit", fields)
+    assert db.servers.find_one()["row_edits"] == {}
+    name = next(k for k, v in fields if v == "settings-api")
+    fields = fields_of(editor.get(url + "/edit"))
+    editor.send(url + "/edit", change(fields, name, "Config server"))
+    editor.post(url + "/read")
+    assert "Config server" in viewer.get(url)
 
 
 def test_overview_of_a_manual_server(admin, db):

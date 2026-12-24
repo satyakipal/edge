@@ -46,6 +46,10 @@ def reading(data):
     out = {k: v for k, v in data.items() if k != "java"}
     out["from_old_script"] = True
     out["services"] = rows + list(found.values())
+    pairs = {(str(r.get("name") or ""), str(r["unit"])) for r in data["services"] if r.get("unit")}
+    names, units = [n for n, _ in pairs], [u for _, u in pairs]
+    # A systemd service names a program only when it runs nothing else.
+    out[shape.UNITS_OF] = {n: u for n, u in sorted(pairs) if names.count(n) == 1 and units.count(u) == 1}
     out[shape.OTHER] = list(others.values())
     return out
 

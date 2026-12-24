@@ -156,16 +156,14 @@ class Report(FPDF):
         top = self.get_y()
         self.tiles(ov, top)
         top += 31
-        left = 88 if ov["memory"] else 0
-        if ov["memory"]:
-            self.memory(ov["memory"], LEFT, top, left, BOTTOM - top)
-        x = LEFT + left + (4 if left else 0)
-        width, y = RIGHT - x, top
+        half = (WIDTH - 4) / 2
+        both = bool(ov["cpu"] and ov["disks"])
+        height = max(self.cpu_height(ov["cpu"]) if ov["cpu"] else 0, self.disks_height(ov["disks"]) if ov["disks"] else 0)
         if ov["cpu"]:
-            y += self.cpu(ov["cpu"], x, y, width) + 4
+            self.cpu(ov["cpu"], LEFT, top, half if both else WIDTH, height)
         if ov["disks"]:
-            y += self.disks(ov["disks"], x, y, width) + 4
-        self.chips(ov, x, y, width, BOTTOM - y)
+            self.disks(ov["disks"], LEFT + (half + 4 if both else 0), top, half if both else WIDTH, height)
+        self.services(ov, top + height + 4 if height else top)
 
     def tiles(self, ov: dict, y: float) -> None:
         tiles = []
@@ -190,47 +188,77 @@ class Report(FPDF):
             self.ink(8, MUTE)
             self.put(x + 5, y + 19.6, note, width - 8)
 
-    def memory(self, m: dict, x, y, w, h) -> None:
-        self.panel(x, y, w, h, "Memory: who uses it")
-        foot = 13 if m["java_max"] else 0
-        room, top = h - 18 - foot, y + 13
-        # Small parts are drawn taller than they are, and the large ones give up that space.
-        whole = sum(p["gb"] for p in m["parts"]) or 1
-        heights = [room * p["gb"] / whole for p in m["parts"]]
-        small = [i for i, v in enumerate(heights) if v < 6.4]
-        rest = sum(v for i, v in enumerate(heights) if i not in small) or 1
-        heights = [6.4 if i in small else v * (room - 6.4 * len(small)) / rest for i, v in enumerate(heights)]
-        at = top
-        for i, (p, height) in enumerate(zip(m["parts"], heights)):
-            self.box(x + 5, at, 22, height, TYPES[p["css"]], radius=0)
-            if i:
-                self.set_draw_color(*WHITE)
-                self.set_line_width(0.5)
-                self.line(x + 5, at, x + 27, at)
-                self.set_draw_color(*LINE)
-                self.set_line_width(0.2)
-                self.line(x + 29, at, x + w - 5, at)
-            two = p["note"] and p["note"].lower() != p["name"].lower() and height >= 9
-            middle = at + height / 2
-            self.ink(8.5, NAVY, bold=True)
-            size = self.put(x + w - 25, middle - 1.9, p["text"], 20, "R") and self.get_string_width(p["text"])
-            self.put(x + 30, middle - (4 if two else 1.9), p["name"], w - 37 - size)
-            if two:
-                self.ink(7.5, MUTE)
-                self.put(x + 30, middle + 0.3, p["note"], w - 37 - size)
-            at += height
-        if m["java_max"]:
-            self.ink(7.8, MUTE)
-            self.set_xy(x + 5, y + h - 13.5)
-            with self.by_hand():
-                self.multi_cell(w - 10, 3.8, "The Java services with a maximum use %s now, and their maximums add up to %s."
-                                % (m["java_now"], m["java_max"]), align="L")
+    def services(self, ov: dict, y: float) -> None:
+        """One bar for the whole memory, then one row for each service, down to the end of the page."""
+        m, services = ov["memory"], ov["services"]
+        self.panel(LEFT, y, WIDTH, BOTTOM - y, "Memory and services" if m else "Services",
+                   "%d%%, %s of %s in use" % (m["percent"], m["used"], m["total"]) if m else "")
+        x, w, at, line = LEFT + 5, WIDTH - 10, y + 13, 5.9
+        if m:
+            left, whole = x, sum(p["gb"] for p in m["parts"]) or 1
+            for p in m["parts"]:
+                size = w * p["gb"] / whole
+                self.box(left, at, max(0.3, size - 0.5), 8, TYPES[p["css"]], radius=0)
+                left += size
+            at += 11
+        columns = [(x, 58, "L"), (x + 60, 18, "L"), (x + 79, 32, "L"), (x + 112, 17, "R"), (x + 131, 17, "R"), (x + 150, 22, "R")]
+        self.ink(7.8, MUTE)
+        for (cx, cw, align), title in zip(columns, ("Service", "Type", "Ports", "Minimum", "Maximum", "Memory used")):
+            self.put(cx, at, title, cw, align)
+        at += 5.2
+        ends = [("Everything else", "system and services not kept", m["rest"])] if m and m["rest"] else []
+        ends += [("Free", "", m["free"])] if m else []
+        room = int((BOTTOM - 3 - at - (6 if m and m["java_max"] else 0)) / line) - len(ends)
+        shown = services if len(services) <= room else services[:room - 1]
 
-    def cpu(self, c: dict, x, y, w) -> float:
+        def rule():
+            self.set_draw_color(*LINE)
+            self.set_line_width(0.2)
+            self.line(x, at, x + w, at)
+
+        for s in shown:
+            rule()
+            cells = (s["name"], s["type"], s["ports"] or "no port", s["min"], s["max"], s["text"])
+            for n, ((cx, cw, align), value) in enumerate(zip(columns, cells)):
+                size = 8.5
+                self.ink(size, NAVY if n in (0, 5) else INK, bold=n in (0, 5))
+                shift = 3.8 if n == 1 else 0
+                while size > 6.5 and self.get_string_width(self.clean(value)) > cw - shift:
+                    size -= 0.5
+                    self.ink(size, NAVY if n in (0, 5) else INK, bold=n in (0, 5))
+                if shift:
+                    self.box(cx, at + 1.8, 2.4, 2.4, TYPES[s["css"]], radius=0.6)
+                self.put(cx + shift, at + 1.2, value, cw - shift, align)
+            at += line
+        self.ink(8.5, MUTE)
+        if len(shown) < len(services) or not services:
+            rule()
+            self.put(x, at + 1.2, "and %d more in the Services and ports section" % (len(services) - len(shown)) if services
+                     else "No service is kept for this server.", w)
+            at += line
+        for name, note, value in ends:
+            rule()
+            self.box(x, at + 1.8, 2.4, 2.4, TYPES["t-free" if name == "Free" else "t-rest"], radius=0.6)
+            self.put(x + 3.8, at + 1.2, name, 54)
+            self.put(x + 60, at + 1.2, note, 80)
+            self.put(x + 150, at + 1.2, value, 22, "R")
+            at += line
+        if m and m["java_max"]:
+            self.ink(7.8, MUTE)
+            self.put(x, at + 1.5, "The Java services with a maximum use %s now, and their maximums add up to %s."
+                     % (m["java_now"], m["java_max"]), w)
+
+    @staticmethod
+    def cpu_height(c: dict) -> float:
+        return 21 - (-len(c["blocks"]) // 16) * 8 + (2 if c["load"] else -5)
+
+    @staticmethod
+    def disks_height(disks: List[dict]) -> float:
+        return 15 + 9.6 * min(len(disks), 4)
+
+    def cpu(self, c: dict, x, y, w, height) -> None:
         note = "about %s of %s cores busy" % (c["busy"], c["cores"]) if c["busy"] else c["percent"] + "% in use"
         blocks = c["blocks"]
-        lines = -(-len(blocks) // 16)
-        height = 21 + lines * 8 + (2 if c["load"] else -5)
         self.panel(x, y, w, height, "CPU", note)
         per = min(16, len(blocks))
         gap = 1.2
@@ -242,13 +270,11 @@ class Report(FPDF):
                 self.box(bx, by, size * part / 100, 6.6, (217, 119, 6) if c["hot"] else BLUE, radius=0)
         if c["load"]:
             self.ink(8, MUTE)
-            self.put(x + 5, y + height - 6.6, "Load: " + ", ".join("%s (%s)" % (v, k) for k, v in c["load"]), w - 10)
-        return height
+            self.put(x + 5, y + 13 - (-len(blocks) // 16) * 8 + 2, "Load: " + ", ".join("%s (%s)" % (v, k) for k, v in c["load"]), w - 10)
 
-    def disks(self, disks: List[dict], x, y, w) -> float:
-        shown = sorted(disks, key=lambda d: -d["percent"])[:6] if len(disks) > 6 else disks
-        height = 15 + 9.6 * len(shown)
-        self.panel(x, y, w, height, "Disks", "the 6 fullest of %d" % len(disks) if len(disks) > 6 else "")
+    def disks(self, disks: List[dict], x, y, w, height) -> None:
+        shown = sorted(disks, key=lambda d: -d["percent"])[:4] if len(disks) > 4 else disks
+        self.panel(x, y, w, height, "Disks", "the 4 fullest of %d" % len(disks) if len(disks) > 4 else "")
         for i, d in enumerate(shown):
             at = y + 13 + i * 9.6
             self.ink(8.5, NAVY, bold=True)
@@ -258,39 +284,6 @@ class Report(FPDF):
             self.box(x + 5, at + 4.8, w - 10, 2.2, TYPES["t-free"], radius=1.1)
             if d["percent"]:
                 self.box(x + 5, at + 4.8, max(2.3, (w - 10) * d["percent"] / 100), 2.2, (217, 119, 6) if d["hot"] else BLUE, radius=1.1)
-        return height
-
-    def chips(self, ov: dict, x, y, w, h) -> None:
-        services = ov["services"]
-        self.panel(x, y, w, h, "Services and ports")
-        cx, cy, last = x + 5, y + 13, y + h - 17
-        if not services:
-            self.ink(8.5, MUTE)
-            self.put(cx, cy, "No service is kept for this server.")
-        for i, s in enumerate(services):
-            name, port = self.clean(s["name"], 40), self.clean(s["ports"] or "no port", 40)
-            self.ink(8.2, NAVY, bold=True)
-            one = self.get_string_width(name)
-            self.ink(8.2, INK)
-            width = min(w - 10, one + self.get_string_width(port) + 8)
-            if cx > x + 5 and cx + width > x + w - 5:
-                cx, cy = x + 5, cy + 8
-            if cy > last - (0 if i == len(services) - 1 else 6):
-                self.ink(8, MUTE)
-                self.put(x + 5, cy + 0.8, "and %d more in the Services and ports section" % (len(services) - i), w - 10)
-                break
-            self.box(cx, cy, width, 6.2, None, TYPES[s["css"]], 3.1)
-            self.ink(8.2, NAVY, bold=True)
-            end = self.put(cx + 3, cy + 1.3, name, width - 6)
-            self.ink(8.2, INK)
-            if cx + width - 3 - end > 4:
-                self.put(end + 1.6, cy + 1.3, port, cx + width - 2.4 - end - 1.6)
-            cx += width + 2
-        kx = x + 5
-        self.ink(7.5, MUTE)
-        for name, css in ov["types"]:
-            self.box(kx, y + h - 6.7, 2.4, 2.4, TYPES[css], radius=0.6)
-            kx = self.put(kx + 3.6, y + h - 7.2, name) + 3
 
     # ---- the pages after it ----
     def need(self, height: float) -> None:
