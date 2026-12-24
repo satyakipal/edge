@@ -95,6 +95,20 @@ def _excel(server: dict, tabs: List[dict], notes: List[dict]) -> bytes:
     return book.done()
 
 
+def domain_list(domains: List[dict]) -> bytes:
+    """One row for each domain, with its routing and certificate."""
+    heads = ["Domain name", "Note", "Environment", "Expires on", "Days left", "Expiry date", "Issued by", "Public IP", "LB VIP", "LB NAT IP",
+             "LB ports", "Server host name", "Backend server IP", "Ports"]
+    many = lambda values: ", ".join(v or "-" for v in values)
+    book = _Book()
+    book.sheet("Domains", [heads] + [
+        [d["address"], d["note"], d["environment"], d["expiry"]["on"].strftime("%d %b %Y") if d["expiry"]["on"] else "", d["expiry"]["days"],
+         d["expiry"]["how"], d["issuer"], many(i["ip"] + (" (%s)" % i["direction"] if i["direction"] else "") for i in d["public_ips"]),
+         d["lb_vip"], d["lb_nat_ip"], d["lb_ports"], many(s["host"] for s in d["servers"]), many(s["ip"] for s in d["servers"]), d["ports"]]
+        for d in domains], "B2")
+    return book.done()
+
+
 def server_list(servers: List[tuple]) -> bytes:
     """[(server, its tabs)] as one row for each server, then a sheet for each list, such as Services and ports."""
     heads: Dict[tuple, str] = {}

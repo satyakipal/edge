@@ -49,6 +49,8 @@ def ensure_indexes(db: Database) -> None:
     db.servers.create_index([("short_lower", ASCENDING)], name="short_name")
     db.documents.create_index([("server_id", ASCENDING), ("name_lower", ASCENDING)], unique=True, name="uniq_name")
     db.documents.create_index([("at", DESCENDING)], name="at")
+    db.domains.create_index([("name", ASCENDING)], unique=True, name="uniq_domain")
+    db.domains.create_index([("next_check", ASCENDING)], name="next_check")
     db.audit.create_index([("at", DESCENDING)], name="at")
 
 

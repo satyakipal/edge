@@ -97,3 +97,21 @@ dialog.modal{border:0;border-radius:14px;padding:0;width:min(460px,calc(100vw - 
 /* The side bar and the header stay, and only the right pane scrolls. On narrow screens the whole page does. */
 @media(min-width:901px){.shell{height:100vh;overflow:hidden}.sidebar{height:100%}.nav{min-height:0;overflow-y:auto}.workspace{height:100%;min-height:0}.workspace-body{min-height:0;overflow-y:auto}.band,.filter-strip,.nav-bottom,.brand{flex:none}}
 .workspace-body{outline:none}
+/* Domain Hub */
+.days{--k:#64748d;--b:#eef1f5;display:inline-flex;gap:6px;align-items:center;padding:3px 12px 3px 4px;border-radius:99px;background:var(--b);color:var(--color-ink);font-size:13px;white-space:nowrap}.days b{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--k);color:#fff;font:600 11px/1 var(--font-sans)}
+.ok{--k:#0e8a5f}.soon{--k:#a35a00}.bad{--k:#b42318}.none{--k:#64748d}.days.ok{--k:#0e8a5f;--b:#e3f6ee}.days.soon{--k:#a35a00;--b:#fdf0df}.days.bad{--k:#b42318;--b:#fde8e6}
+.days-key{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+/* the overview: what needs action, then a calendar with a row for each domain */
+.flags{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-bottom:16px}.flagbox{border:1px solid var(--k);border-left-width:5px;border-radius:12px;padding:14px 18px;background:#fff}.flagbox.bad{background:#fff5f4}.flagbox h2{display:flex;align-items:center;gap:8px;margin:0;font:600 17px/1.3 "Montserrat",var(--font-sans)}.flagbox h2 b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--k);color:#fff;font:600 13px/1 var(--font-sans)}
+.flagbox ul{list-style:none;margin:8px 0 0;padding:0;max-height:180px;overflow-y:auto}.flagbox li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:5px 0;font-size:14px}.flagbox li>a{font-weight:500;overflow-wrap:anywhere}
+.tl-scroll{overflow-x:auto;margin-top:16px}.tl{min-width:820px}.tl-row{display:grid;grid-template-columns:230px minmax(0,1fr) 200px;gap:0 18px;align-items:center;min-height:52px;border-top:1px solid #eeebfa}.tl-track{position:relative;align-self:stretch}.tl-name{padding:6px 0;overflow-wrap:anywhere}.tl-when{padding:6px 0}
+.tl-head{min-height:34px;border:0;font-size:12.5px;font-weight:600;color:var(--color-ink-mute)}.tl-head .tl-track span{position:absolute;bottom:8px;transform:translateX(-50%);font-weight:400;white-space:nowrap}.tl-head .tl-track .tl-gone{left:0;transform:none}.tl-head .tl-track .tl-now{color:var(--color-primary-deep);font-weight:600}
+.tl-env{display:flex;align-items:baseline;gap:10px;padding:10px 12px;border-radius:8px;background:#f4f1ff}.tl-env h3{font:600 15px/1.3 "Montserrat",var(--font-sans)}.tl-env a{margin-left:auto;font-weight:500}.tl .tl-env .muted{margin:0}.tl-env+.tl-row{border-top:0}
+.tl-line{position:absolute;top:0;bottom:0;width:1px;background:#e9e6f5}.tl-line.now{width:2px;margin-left:-1px;background:var(--color-primary)}
+.tl-bar{position:absolute;top:50%;height:12px;margin-top:-6px;border-radius:0 6px 6px 0;background:var(--k)}.tl-bar.more{border-radius:0;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%)}
+.tl-dot{position:absolute;top:50%;display:grid;place-items:center;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--k);color:#fff;font:600 11px/1 var(--font-sans)}.tl-none{position:absolute;right:0;top:50%;transform:translateY(-50%);padding:5px 12px;border:1px dashed #64748d;border-left:0;border-radius:0 8px 8px 0;background:#f6f7fa;font-size:13px;color:var(--color-ink-secondary)}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.doms{margin-top:12px}
+.table.doms:not(.edit) th:last-child,.table.doms:not(.edit) td:last-child{position:static;box-shadow:none}
+.cert-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0 0}.facts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px 24px;margin:16px 0}.facts-grid dt{color:var(--color-ink-mute);font-size:13px}.facts-grid dd{margin:3px 0 0;overflow-wrap:anywhere}.facts-grid .wide{grid-column:1/-1}.backend-ports{margin-top:16px}
+.copy-area{position:fixed;left:-9999px;top:0}
+.group.first{padding-top:14px}

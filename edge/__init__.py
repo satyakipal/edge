@@ -18,7 +18,7 @@ from .rbac import ROLE_LABELS, can_edit, is_super_admin
 from .templates_store import Templates
 from .users import UserRepository, seed_bootstrap_admin
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 login_manager = LoginManager()
 csrf = CSRFProtect()
@@ -51,9 +51,9 @@ def create_app(config_path: Optional[str] = None, overrides: Optional[Dict[str, 
     csrf.init_app(app)
     _init_login(app)
 
-    from .views import admin, auth, documents as document_views, servers
+    from .views import admin, auth, documents as document_views, domains, servers
 
-    for bp in (auth.bp, servers.bp, document_views.bp, admin.bp):
+    for bp in (auth.bp, servers.bp, domains.bp, document_views.bp, admin.bp):
         app.register_blueprint(bp)
     _hooks(app)
     _errors(app)

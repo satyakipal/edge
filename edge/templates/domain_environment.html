@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+{% import "domain_parts.html" as p with context %}
+{% block back %}<a class="back-btn" href="{{ url_for('domains.index') }}">{{ m.icon("back") }}<span>Back</span></a>{% endblock %}
+{% block strip %}{{ p.strip(env, q, rows|length, total) }}{% endblock %}
+{% block content %}<div class="card">
+{% if rows %}<div class="card-head"><h2>{{ env }} domains</h2><button type="button" class="btn btn-outline" data-copy-table="domain-table">Copy {{ env }} table</button></div>
+  <div class="table-wrap"><table class="table lt doms" id="domain-table"><thead><tr><th scope="col">No.</th><th scope="col">Domain name</th><th scope="col">Certificate</th><th scope="col">Public IP</th><th scope="col">LB VIP</th><th scope="col">LB NAT IP</th><th scope="col">LB ports</th><th scope="col">Server host name</th><th scope="col">Backend server IP</th><th scope="col">Ports</th></tr></thead><tbody>
+  {% for d in rows %}<tr><td class="tnum">{{ loop.index }}</td><td>{{ p.name(d) }}</td><td>{{ p.pill(d.expiry) }}<span class="sub">{% if d.expiry.on %}{{ d.expiry.on.strftime("%d %b %Y") }}, {% endif %}{{ d.expiry.how }}</span></td>
+    <td class="tnum">{% for i in d.public_ips %}<div>{{ i.ip }}{% if i.direction %} ({{ i.direction }}){% endif %}</div>{% endfor %}</td><td class="tnum">{{ d.lb_vip }}</td><td class="tnum">{{ d.lb_nat_ip }}</td><td class="tnum">{{ d.lb_ports }}</td>
+    <td>{% for s in d.servers %}<div>{{ s.host or "–" }}</div>{% endfor %}</td><td class="tnum">{% for s in d.servers %}<div>{{ s.ip or "–" }}</div>{% endfor %}</td><td class="tnum">{{ d.ports }}</td></tr>{% endfor %}
+  </tbody></table></div>
+{% elif total %}<div class="empty"><h2>No domains match</h2><p class="muted">Try part of the name, an IP address or a server name.</p></div>
+{% else %}<div class="empty"><h2>No domains in {{ env }} yet</h2>{% if can_edit %}<a class="btn btn-primary" href="{{ url_for('domains.add', env=env) }}">Add domain</a>{% else %}<p class="muted">Editors add the domains.</p>{% endif %}</div>{% endif %}</div>
+{% endblock %}

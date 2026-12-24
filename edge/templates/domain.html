@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% import "domain_parts.html" as p with context %}
+{% macro fact(label, value, wide=False) %}<div class="fact {{ 'wide' if wide }}"><dt>{{ label }}</dt><dd class="tnum">{{ value or "Not set" }}</dd></div>{% endmacro %}
+{% block back %}<a class="back-btn" href="{{ url_for('domains.environment', env=d.environment) }}">{{ m.icon("back") }}<span>{{ d.environment }}</span></a>{% endblock %}
+{% block content %}
+<div class="card form-card"><div class="form-head"><div class="form-title">{{ m.env_chip(d.environment) }}<h1>{{ d.address }}</h1></div><div class="form-actions">
+    {% if is_super_admin %}<form method="post" action="{{ url_for('domains.delete', domain_id=d._id) }}" data-confirm="Delete {{ d.address }} from {{ d.environment }}? This cannot be undone.">{{ m.csrf() }}<button class="btn btn-outline danger" type="submit">Delete</button></form>{% endif %}
+    {% if can_edit %}{% if d.check %}<form method="post" action="{{ url_for('domains.check', domain_id=d._id) }}" data-busy="Checking…">{{ m.csrf() }}<button class="btn btn-outline" type="submit">Check certificate now</button></form>{% endif %}<a class="btn btn-primary" href="{{ url_for('domains.edit', domain_id=d._id) }}">Edit domain</a>{% endif %}</div></div>
+  <p class="formnote muted">{% if d.note %}{{ d.note }}. {% endif %}Last changed {{ d.updated_at|when }} by {{ d.updated_by }}.</p></div>
+<div class="card"><h2>Certificate</h2><p class="cert-top">{{ p.pill(d.expiry) }}<span>{% if d.expiry.on %}Expires on {{ d.expiry.on.strftime("%d %b %Y") }}. {% endif %}{% if d.expiry.how == "typed" %}A person typed this date.{% elif d.checked_at %}Last checked {{ d.checked_at|when }}.{% endif %}</span></p>
+  {% if d.check and d.error %}<p class="ff-error" role="alert">{{ d.error }} {% if not d.typed %}{{ "Type the expiry date with Edit domain." if can_edit else "An editor can type the expiry date." }}{% endif %}</p>{% endif %}
+  {% if d.cert and d.check %}{% if d.cert.problem %}<p class="ff-error">Browsers may warn about this certificate: {{ d.cert.problem }}</p>{% endif %}
+  <dl class="facts-grid">{{ fact("Issued to", d.cert.subject) }}{{ fact("Issued by", d.cert.issuer) }}{{ fact("Issuing certificate", d.cert.issuer_name) }}{{ fact("Valid from", d.cert.starts|when) }}{{ fact("Valid until", d.cert.expires|when) }}{{ fact("Key", d.cert.key) }}{{ fact("Covers", d.cert.names|join(", "), True) }}{{ fact("Serial number", d.cert.serial, True) }}{{ fact("SHA-256 fingerprint", d.cert.fingerprint, True) }}</dl>{% endif %}</div>
+<div class="card"><h2>Network</h2><dl class="facts-grid">
+  <div class="fact"><dt>Public IP</dt><dd class="tnum">{% for i in d.public_ips %}<div>{{ i.ip }}{% if i.direction %} ({{ i.direction }}){% endif %}</div>{% else %}Not set{% endfor %}</dd></div>
+  {{ fact("LB VIP", d.lb_vip) }}{{ fact("LB NAT IP", d.lb_nat_ip) }}{{ fact("LB ports", d.lb_ports) }}{{ fact("Backend ports", d.ports) }}</dl>
+  {% if d.servers %}<div class="table-wrap"><table class="table edit"><thead><tr><th scope="col">Server host name</th><th scope="col">Backend server IP</th></tr></thead><tbody>{% for s in d.servers %}<tr><td>{{ s.host or "–" }}</td><td class="tnum">{{ s.ip or "–" }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="muted">No backend servers entered.</p>{% endif %}</div>
+{% endblock %}
