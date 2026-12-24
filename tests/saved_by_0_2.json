@@ -1,0 +1,687 @@
+{
+ "templates": [
+  {
+   "_id": {
+    "$oid": "6b2cde990b52f7385b7d82ec"
+   },
+   "name_lower": "standard linux server",
+   "created_at": {
+    "$date": "2026-12-24T08:58:01.339Z"
+   },
+   "created_by": "system",
+   "fields": [
+    {
+     "id": "f670f59d8243f",
+     "source": "host",
+     "path": [
+      "host",
+      "hostname"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "Host name",
+     "unit": "",
+     "tab": "General info",
+     "group": "Host"
+    },
+    {
+     "id": "f1c13303da460",
+     "source": "host",
+     "path": [
+      "host",
+      "ip"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "IP address",
+     "unit": "",
+     "tab": "General info",
+     "group": "Host"
+    },
+    {
+     "id": "fe224bd95dda0",
+     "source": "host",
+     "path": [
+      "host",
+      "nat_ip"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "NAT IP",
+     "unit": "",
+     "tab": "General info",
+     "group": "Host"
+    },
+    {
+     "id": "f05a94f3e0da3",
+     "source": "host",
+     "path": [
+      "host",
+      "os"
+     ],
+     "keep": true,
+     "table": true,
+     "kind": "value",
+     "label": "Operating system",
+     "unit": "",
+     "tab": "General info",
+     "group": "Host"
+    },
+    {
+     "id": "f631bc137eb6a",
+     "source": "host",
+     "path": [
+      "host",
+      "kernel"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "Kernel",
+     "unit": "",
+     "tab": "General info",
+     "group": "Host"
+    },
+    {
+     "id": "f76a796827443",
+     "source": "host",
+     "path": [
+      "host",
+      "architecture"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "Architecture",
+     "unit": "",
+     "tab": "General info",
+     "group": "Host"
+    },
+    {
+     "id": "f0caf911a9685",
+     "source": "host",
+     "path": [
+      "host",
+      "uptime_days"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "Running for",
+     "unit": "days",
+     "tab": "General info",
+     "group": "Host"
+    },
+    {
+     "id": "f096e60069e7f",
+     "source": "host",
+     "path": [
+      "host",
+      "timezone"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "Timezone",
+     "unit": "",
+     "tab": "General info",
+     "group": "Host"
+    },
+    {
+     "id": "fa873f5d9c6ad",
+     "source": "host",
+     "path": [
+      "cpu",
+      "cores"
+     ],
+     "keep": true,
+     "table": true,
+     "kind": "value",
+     "label": "Total CPU (cores)",
+     "unit": "",
+     "tab": "General info",
+     "group": "CPU"
+    },
+    {
+     "id": "f45c842a9fc2a",
+     "source": "host",
+     "path": [
+      "cpu",
+      "model"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "CPU model",
+     "unit": "",
+     "tab": "General info",
+     "group": "CPU"
+    },
+    {
+     "id": "f45082a972387",
+     "source": "host",
+     "path": [
+      "cpu",
+      "used_percent"
+     ],
+     "keep": true,
+     "table": true,
+     "kind": "value",
+     "label": "Used",
+     "unit": "%",
+     "tab": "General info",
+     "group": "CPU"
+    },
+    {
+     "id": "f5a4006e67392",
+     "source": "host",
+     "path": [
+      "cpu",
+      "load_1m"
+     ],
+     "keep": true,
+     "table": true,
+     "kind": "value",
+     "label": "Load, 1 minute",
+     "unit": "",
+     "tab": "General info",
+     "group": "CPU"
+    },
+    {
+     "id": "f3752fd840d7e",
+     "source": "host",
+     "path": [
+      "cpu",
+      "load_5m"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "Load, 5 minutes",
+     "unit": "",
+     "tab": "General info",
+     "group": "CPU"
+    },
+    {
+     "id": "fce39c60b533b",
+     "source": "host",
+     "path": [
+      "cpu",
+      "load_15m"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "Load, 15 minutes",
+     "unit": "",
+     "tab": "General info",
+     "group": "CPU"
+    },
+    {
+     "id": "fce93c0810317",
+     "source": "host",
+     "path": [
+      "memory",
+      "total_gb"
+     ],
+     "keep": true,
+     "table": true,
+     "kind": "value",
+     "label": "Total memory",
+     "unit": "GB",
+     "tab": "General info",
+     "group": "Memory"
+    },
+    {
+     "id": "f602c7c8e95fc",
+     "source": "host",
+     "path": [
+      "memory",
+      "used_gb"
+     ],
+     "keep": true,
+     "table": true,
+     "kind": "value",
+     "label": "Used",
+     "unit": "GB",
+     "tab": "General info",
+     "group": "Memory"
+    },
+    {
+     "id": "feef14bb46ea0",
+     "source": "host",
+     "path": [
+      "memory",
+      "available_gb"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "Available",
+     "unit": "GB",
+     "tab": "General info",
+     "group": "Memory"
+    },
+    {
+     "id": "fdacdd32ac4a0",
+     "source": "host",
+     "path": [
+      "memory",
+      "used_percent"
+     ],
+     "keep": true,
+     "table": true,
+     "kind": "value",
+     "label": "Used",
+     "unit": "%",
+     "tab": "General info",
+     "group": "Memory"
+    },
+    {
+     "id": "fbb1c7bea2e2d",
+     "source": "host",
+     "path": [
+      "memory",
+      "swap_total_gb"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "Total swap",
+     "unit": "GB",
+     "tab": "General info",
+     "group": "Memory"
+    },
+    {
+     "id": "f932e6460a8ba",
+     "source": "host",
+     "path": [
+      "memory",
+      "swap_used_gb"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "value",
+     "label": "Swap used",
+     "unit": "GB",
+     "tab": "General info",
+     "group": "Memory"
+    },
+    {
+     "id": "f25dec9e9bd57",
+     "source": "host",
+     "path": [
+      "agent",
+      "version"
+     ],
+     "keep": false,
+     "table": false,
+     "kind": "value",
+     "label": "Version",
+     "unit": "",
+     "tab": "Agent",
+     "group": "Agent"
+    },
+    {
+     "id": "f493e2a5b218f",
+     "source": "host",
+     "path": [
+      "agent",
+      "read_at"
+     ],
+     "keep": false,
+     "table": false,
+     "kind": "value",
+     "label": "Read at",
+     "unit": "",
+     "tab": "Agent",
+     "group": "Agent"
+    },
+    {
+     "id": "f76875ae5669c",
+     "source": "host",
+     "path": [
+      "disks"
+     ],
+     "keep": true,
+     "table": true,
+     "kind": "list",
+     "label": "Disks",
+     "unit": "",
+     "tab": "Disks",
+     "group": "Disks",
+     "columns": [
+      {
+       "id": "ca95674f1",
+       "key": "mount",
+       "label": "Mounted at",
+       "unit": "",
+       "keep": true,
+       "table": true
+      },
+      {
+       "id": "c700ce2a3",
+       "key": "size_gb",
+       "label": "Size",
+       "unit": "GB",
+       "keep": true,
+       "table": false
+      },
+      {
+       "id": "cc70cad4a",
+       "key": "used_gb",
+       "label": "Used",
+       "unit": "GB",
+       "keep": true,
+       "table": false
+      },
+      {
+       "id": "c1232ce44",
+       "key": "used_percent",
+       "label": "Used",
+       "unit": "%",
+       "keep": true,
+       "table": true
+      },
+      {
+       "id": "c50d7e37b",
+       "key": "file_system",
+       "label": "File system",
+       "unit": "",
+       "keep": true,
+       "table": false
+      }
+     ],
+     "row_key": [
+      "mount"
+     ]
+    },
+    {
+     "id": "fcb854eb1dd06",
+     "source": "host",
+     "path": [
+      "network"
+     ],
+     "keep": true,
+     "table": false,
+     "kind": "list",
+     "label": "Network",
+     "unit": "",
+     "tab": "Network",
+     "group": "Network",
+     "columns": [
+      {
+       "id": "c7c99df56",
+       "key": "interface",
+       "label": "Interface",
+       "unit": "",
+       "keep": true,
+       "table": true
+      },
+      {
+       "id": "ce9e83412",
+       "key": "address",
+       "label": "Address",
+       "unit": "",
+       "keep": true,
+       "table": false
+      },
+      {
+       "id": "cd25109a9",
+       "key": "mac",
+       "label": "MAC address",
+       "unit": "",
+       "keep": false,
+       "table": false
+      },
+      {
+       "id": "ca11d9167",
+       "key": "state",
+       "label": "State",
+       "unit": "",
+       "keep": true,
+       "table": false
+      },
+      {
+       "id": "cf56b8bd5",
+       "key": "speed_mbps",
+       "label": "Speed",
+       "unit": "Mbps",
+       "keep": true,
+       "table": false
+      }
+     ],
+     "row_key": [
+      "interface"
+     ]
+    },
+    {
+     "id": "f2e4067ff5a26",
+     "source": "host",
+     "path": [
+      "services"
+     ],
+     "keep": true,
+     "table": true,
+     "kind": "list",
+     "label": "What runs here",
+     "unit": "",
+     "tab": "Services and ports",
+     "group": "Services and ports",
+     "columns": [
+      {
+       "id": "c5ff72490",
+       "key": "name",
+       "label": "Name",
+       "unit": "",
+       "keep": true,
+       "table": true
+      },
+      {
+       "id": "c92642293",
+       "key": "port",
+       "label": "Port",
+       "unit": "",
+       "keep": true,
+       "table": true
+      },
+      {
+       "id": "c4b2ef359",
+       "key": "listens_on",
+       "label": "Listens on",
+       "unit": "",
+       "keep": true,
+       "table": false
+      },
+      {
+       "id": "cbd131490",
+       "key": "status",
+       "label": "Status",
+       "unit": "",
+       "keep": true,
+       "table": false
+      },
+      {
+       "id": "ce9f12c65",
+       "key": "user",
+       "label": "Runs as",
+       "unit": "",
+       "keep": true,
+       "table": false
+      },
+      {
+       "id": "c7add20a6",
+       "key": "unit",
+       "label": "Unit",
+       "unit": "",
+       "keep": false,
+       "table": false
+      }
+     ],
+     "row_key": [
+      "name",
+      "port"
+     ]
+    },
+    {
+     "id": "f98b866d24391",
+     "source": "host",
+     "path": [
+      "java"
+     ],
+     "keep": true,
+     "table": true,
+     "kind": "list",
+     "label": "Java services",
+     "unit": "",
+     "tab": "Java services",
+     "group": "Java services",
+     "columns": [
+      {
+       "id": "c5ff72490",
+       "key": "name",
+       "label": "Name",
+       "unit": "",
+       "keep": true,
+       "table": true
+      },
+      {
+       "id": "c6511522c",
+       "key": "xms_mb",
+       "label": "Minimum (Xms)",
+       "unit": "MB",
+       "keep": true,
+       "table": true
+      },
+      {
+       "id": "c57c94d4a",
+       "key": "xmx_mb",
+       "label": "Maximum (Xmx)",
+       "unit": "MB",
+       "keep": true,
+       "table": true
+      },
+      {
+       "id": "c3b06539e",
+       "key": "memory_used_mb",
+       "label": "Memory used",
+       "unit": "MB",
+       "keep": true,
+       "table": false
+      },
+      {
+       "id": "ce9f12c65",
+       "key": "user",
+       "label": "Runs as",
+       "unit": "",
+       "keep": true,
+       "table": false
+      },
+      {
+       "id": "cc95e958d",
+       "key": "ports",
+       "label": "Ports",
+       "unit": "",
+       "keep": true,
+       "table": false
+      },
+      {
+       "id": "c7bdba697",
+       "key": "pid",
+       "label": "Process id",
+       "unit": "",
+       "keep": false,
+       "table": false
+      }
+     ],
+     "row_key": [
+      "name"
+     ]
+    }
+   ],
+   "identity": {
+    "host": "f670f59d8243f",
+    "ip": "f1c13303da460",
+    "nat_ip": "fe224bd95dda0"
+   },
+   "name": "Standard Linux server",
+   "sample_url": "",
+   "server_type": "",
+   "sub_type": "",
+   "updated_at": {
+    "$date": "2026-12-24T08:58:02.072Z"
+   },
+   "updated_by": "admin"
+  }
+ ],
+ "servers": [
+  {
+   "_id": {
+    "$oid": "6b2cde992570eb0c2cf06029"
+   },
+   "template_id": {
+    "$oid": "6b2cde990b52f7385b7d82ec"
+   },
+   "template_name": "Standard Linux server",
+   "url": "http://127.0.0.1:43255/edge",
+   "version": 2,
+   "source": "url",
+   "reading": "{\"agent\": {\"version\": \"1.2\", \"read_at\": \"2026-12-24T07:00:00Z\"}, \"host\": {\"hostname\": \"app-01\", \"ip\": \"10.0.0.1\", \"nat_ip\": \"\", \"os\": \"Red Hat Enterprise Linux 8.6\", \"kernel\": \"4.18.0\", \"architecture\": \"x86_64\", \"uptime_days\": 41.2, \"timezone\": \"+04\"}, \"cpu\": {\"cores\": 8, \"model\": \"Sample CPU\", \"used_percent\": 12.5, \"load_1m\": 0.4, \"load_5m\": 0.3, \"load_15m\": 0.2}, \"memory\": {\"total_gb\": 32.0, \"used_gb\": 12.4, \"available_gb\": 19.6, \"used_percent\": 38.8, \"swap_total_gb\": 8.0, \"swap_used_gb\": 0.0}, \"disks\": [{\"mount\": \"/\", \"size_gb\": 80.0, \"used_gb\": 31.0, \"used_percent\": 38.8, \"file_system\": \"xfs\"}], \"network\": [{\"interface\": \"eth0\", \"address\": \"192.0.2.10\", \"mac\": \"\", \"state\": \"up\", \"speed_mbps\": 10000}], \"services\": [{\"name\": \"sshd\", \"port\": 22, \"listens_on\": \"0.0.0.0\", \"status\": \"Running\", \"user\": \"x\", \"unit\": \"\"}, {\"name\": \"chronyd\", \"port\": null, \"listens_on\": \"0.0.0.0\", \"status\": \"Running\", \"user\": \"x\", \"unit\": \"\"}, {\"name\": \"orders\", \"port\": 8080, \"listens_on\": \"0.0.0.0\", \"status\": \"Running\", \"user\": \"x\", \"unit\": \"\"}, {\"name\": \"orders\", \"port\": 8443, \"listens_on\": \"0.0.0.0\", \"status\": \"Running\", \"user\": \"x\", \"unit\": \"\"}, {\"name\": \"billing\", \"port\": 8090, \"listens_on\": \"0.0.0.0\", \"status\": \"Running\", \"user\": \"x\", \"unit\": \"\"}, {\"name\": \"nginx\", \"port\": 443, \"listens_on\": \"0.0.0.0\", \"status\": \"Running\", \"user\": \"x\", \"unit\": \"\"}, {\"name\": \"nginx\", \"port\": 80, \"listens_on\": \"0.0.0.0\", \"status\": \"Running\", \"user\": \"x\", \"unit\": \"\"}, {\"name\": \"report-api\", \"port\": 8200, \"listens_on\": \"0.0.0.0\", \"status\": \"Running\", \"user\": \"x\", \"unit\": \"\"}, {\"name\": \"quiet-api\", \"port\": 8300, \"listens_on\": \"0.0.0.0\", \"status\": \"Running\", \"user\": \"x\", \"unit\": \"\"}, {\"name\": \"geth\", \"port\": 8545, \"listens_on\": \"0.0.0.0\", \"status\": \"Running\", \"user\": \"x\", \"unit\": \"\"}], \"java\": [{\"name\": \"orders\", \"xms_mb\": 256, \"xmx_mb\": 1024, \"memory_used_mb\": 900, \"user\": \"tomcat\", \"ports\": \"8080, 8443\", \"pid\": 1}, {\"name\": \"billing\", \"xms_mb\": 512, \"xmx_mb\": 2048, \"memory_used_mb\": 900, \"user\": \"tomcat\", \"ports\": \"8090\", \"pid\": 2}]}",
+   "seen": "{\"f76875ae5669c\": {\"9a06d5be9e65\": {\"ca95674f1\": \"/\", \"c700ce2a3\": 80.0, \"cc70cad4a\": 31.0, \"c1232ce44\": 38.8, \"c50d7e37b\": \"xfs\"}}, \"fcb854eb1dd06\": {\"37077a2e4fe7\": {\"c7c99df56\": \"eth0\", \"ce9e83412\": \"192.0.2.10\", \"cd25109a9\": \"\", \"ca11d9167\": \"up\", \"cf56b8bd5\": 10000}}, \"f2e4067ff5a26\": {\"c7c3197bb865\": {\"c5ff72490\": \"sshd\", \"c92642293\": 22, \"c4b2ef359\": \"0.0.0.0\", \"cbd131490\": \"Running\", \"ce9f12c65\": \"x\", \"c7add20a6\": \"\"}, \"fc4e90fc7f07\": {\"c5ff72490\": \"chronyd\", \"c92642293\": null, \"c4b2ef359\": \"0.0.0.0\", \"cbd131490\": \"Running\", \"ce9f12c65\": \"x\", \"c7add20a6\": \"\"}, \"63de1e67612a\": {\"c5ff72490\": \"orders\", \"c92642293\": 8080, \"c4b2ef359\": \"0.0.0.0\", \"cbd131490\": \"Running\", \"ce9f12c65\": \"x\", \"c7add20a6\": \"\"}, \"ef068d09208a\": {\"c5ff72490\": \"orders\", \"c92642293\": 8443, \"c4b2ef359\": \"0.0.0.0\", \"cbd131490\": \"Running\", \"ce9f12c65\": \"x\", \"c7add20a6\": \"\"}, \"264bd5be45b2\": {\"c5ff72490\": \"nginx\", \"c92642293\": 443, \"c4b2ef359\": \"0.0.0.0\", \"cbd131490\": \"Running\", \"ce9f12c65\": \"x\", \"c7add20a6\": \"\"}, \"05350ee94a4f\": {\"c5ff72490\": \"nginx\", \"c92642293\": 80, \"c4b2ef359\": \"0.0.0.0\", \"cbd131490\": \"Running\", \"ce9f12c65\": \"x\", \"c7add20a6\": \"\"}, \"be7f15e46ce5\": {\"c5ff72490\": \"report-api\", \"c92642293\": 8200, \"c4b2ef359\": \"0.0.0.0\", \"cbd131490\": \"Running\", \"ce9f12c65\": \"x\", \"c7add20a6\": \"\"}}, \"f98b866d24391\": {\"86479d0da5c8\": {\"c5ff72490\": \"orders\", \"c6511522c\": 256, \"c57c94d4a\": 1024, \"c3b06539e\": 900, \"ce9f12c65\": \"tomcat\", \"cc95e958d\": \"8080, 8443\", \"c7bdba697\": 1}}}",
+   "edits": {},
+   "row_edits": {
+    "f98b866d24391": {
+     "86479d0da5c8": {
+      "c57c94d4a": 3072
+     }
+    }
+   },
+   "manual_rows": {},
+   "nat_edited": false,
+   "host": "app-01",
+   "ip": "10.0.0.1",
+   "nat_ip": "",
+   "server_type": "Application",
+   "sub_type": "Tomcat",
+   "environment": "Production",
+   "owner_team": "DV OPS",
+   "keep": {
+    "f76875ae5669c": [
+     "9a06d5be9e65"
+    ],
+    "fcb854eb1dd06": [
+     "37077a2e4fe7"
+    ],
+    "f2e4067ff5a26": [
+     "c7c3197bb865",
+     "fc4e90fc7f07",
+     "63de1e67612a",
+     "ef068d09208a",
+     "264bd5be45b2",
+     "05350ee94a4f",
+     "be7f15e46ce5"
+    ],
+    "f98b866d24391": [
+     "86479d0da5c8"
+    ]
+   },
+   "created_at": {
+    "$date": "2026-12-24T08:58:01.894Z"
+   },
+   "created_by": "admin",
+   "updated_at": {
+    "$date": "2026-12-24T08:58:01.995Z"
+   },
+   "updated_by": "admin",
+   "last_read_at": {
+    "$date": "2026-12-24T08:58:01.894Z"
+   },
+   "last_error": "",
+   "search": "app-01 10.0.0.1 application tomcat production dv ops red hat enterprise linux 8.6 4.18.0 x86_64 41.2 +04 8 sample cpu 12.5 0.4 0.3 0.2 32 12.4 19.6 38.8 8 0 / 80 31 38.8 xfs eth0 192.0.2.10 up 10000 sshd 22 0.0.0.0 running x chronyd 0.0.0.0 running x orders 8080 0.0.0.0 running x orders 8443 0.0.0.0 running x nginx 443 0.0.0.0 running x nginx 80 0.0.0.0 running x report-api 8200 0.0.0.0 running x orders 256 3072 900 tomcat 8080, 8443",
+   "host_lower": "app-01"
+  }
+ ]
+}

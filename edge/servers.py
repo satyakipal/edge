@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 from pymongo.errors import DuplicateKeyError
 
-from . import shape
+from . import shape, upgrade
 from .db import oid, utcnow
 
 MAX_TEXT = 500
@@ -76,12 +76,14 @@ class Servers:
         """An unsaved server, for the check-details screen."""
         doc = {"template_id": template["_id"], "template_name": template["name"], "url": url, "version": 1,
                "source": "url" if data is not None else "manual", "reading": json.dumps(data or {}), "seen": "{}",
-               "edits": {}, "row_edits": {}, "manual_rows": {}, "nat_edited": False,
+               "format": upgrade.FORMAT, "edits": {}, "row_edits": {}, "manual_rows": {}, "nat_edited": False,
                "host": "", "ip": "", "nat_ip": "", "server_type": "", "sub_type": "", "environment": "",
                "owner_team": ""}
         doc.update(base)
         if data is not None:
             doc.update(identity(template, data, url))
+            if data.get("from_old_script"):
+                doc["old_services"] = {"chosen": [], "names": [r["name"] for r in data["services"]]}
         # None = not chosen yet, so every row starts ticked.
         doc["keep"] = {}
         return doc
@@ -256,6 +258,8 @@ class Servers:
             # Rows were never chosen for a list the template gained later: keep what is there now.
             if f["kind"] == "list" and f["keep"] and f["id"] not in doc["keep"]:
                 doc["keep"][f["id"]] = [r["key"] for r in shape.list_rows(f, data)]
+            if f["kind"] == "list" and f["keep"]:
+                upgrade.new_rows(doc, f, data)
         doc["reading"], doc["last_read_at"], doc["last_error"] = json.dumps(data), utcnow(), ""
         if now["host"]:
             doc["host"] = now["host"]

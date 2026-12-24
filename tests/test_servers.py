@@ -1,10 +1,11 @@
 import io
+import re
 
 from openpyxl import load_workbook
 
 from edge import shape
 
-from .conftest import fields_of, start
+from .conftest import fields_of, service, start
 
 
 def fid(db, *path):
@@ -35,17 +36,17 @@ def test_only_ticked_rows_are_kept_and_stay_kept(admin, db, host):
     page = start(admin, db, host.url)
     fields = fields_of(page.get_data(as_text=True))
     services = fid(db, "services")
-    sshd = next(v for k, v in fields if k == "k." + services)  # first row
-    fields = [(k, v) for k, v in fields if (k, v) != ("k." + services, sshd)]
+    sample_app = next(v for k, v in fields if k == "k." + services)  # first row
+    fields = [(k, v) for k, v in fields if (k, v) != ("k." + services, sample_app)]
     admin.send(page.request.path, fields)
     server = db.servers.find_one()
     view = admin.get("/servers/%s" % server["_id"])
-    assert "tomcat-orders" in view and "sshd" not in view
+    assert "tomcat-orders" in view and "sample-app" not in view
 
-    host.data["services"].append({"name": "newcomer", "port": 99, "listens_on": "", "status": "Running", "user": "x", "unit": ""})
+    host.data["services"].append(service("newcomer", "Python", "99"))
     assert "New reading received" in admin.post("/servers/%s/read" % server["_id"]).get_data(as_text=True)
     view = admin.get("/servers/%s" % server["_id"])
-    assert "newcomer" not in view and "sshd" not in view
+    assert "newcomer" not in view and "sample-app" not in view
     assert "newcomer" in admin.get("/servers/%s/edit" % server["_id"])  # a Super Admin can tick it
 
 
@@ -89,7 +90,7 @@ def test_editor_can_edit_a_row(editor, db, added):
     name = "r.%s.%s.%s" % (fid(db, "services"), key, shape.column_id("user"))
     editor.send(url + "/edit", change(fields_of(editor.get(url + "/edit")), name, "svc-orders"))
     view = editor.get(url)
-    assert "svc-orders" in view and "edited, host says tomcat" in view
+    assert "svc-orders" in view and "edited, host says x" in view
 
 
 def test_two_people_editing_at_once(editor, admin, db, added):
@@ -169,7 +170,7 @@ def test_downloads(viewer, db, added, editor, host):
     assert pdf.data.startswith(b"%PDF") and "edge-app-01.pdf" in pdf.headers["Content-Disposition"]
     book = load_workbook(io.BytesIO(viewer.http.get(url + "/download?format=xlsx&notes=1").data))
     assert book.sheetnames[0] == "General info" and book["Notes"]["C2"].data_type == "s"
-    assert [c.value for c in book["Services and ports"][3]][:2] == ["tomcat-orders", 8080]
+    assert [c.value for c in book["Services and ports"][3]][:3] == ["tomcat-orders", "Java", "8080"]
     assert "Notes" not in load_workbook(io.BytesIO(viewer.http.get(url + "/download?format=xlsx").data)).sheetnames
 
 
@@ -197,8 +198,6 @@ def test_email(viewer, added, monkeypatch, app):
 
 def cell(page, heading):
     """The text of one column for the first server in the list."""
-    import re
-
     heads = re.findall(r"<th[^>]*>(.*?)</th>", page)
     row = re.search(r"<tbody>.*?</tr>", page, re.S).group()
     cells = re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)
@@ -206,30 +205,113 @@ def cell(page, heading):
 
 
 def test_list_shows_every_kept_service_with_its_memory(admin, db, host):
-    def service(name, port):
-        return {"name": name, "port": port, "listens_on": "0.0.0.0", "status": "Running", "user": "x", "unit": ""}
-
-    def java(name, ports, xms, xmx, pid):
-        return {"name": name, "xms_mb": xms, "xmx_mb": xmx, "memory_used_mb": 9, "user": "x", "ports": ports, "pid": pid}
-
-    host.data["services"] = [service("svc-%d" % n, 7000 + n) for n in range(12)] + [
-        service("orders", 8080), service("orders", 8443), service("orders", 9090), service("idle", None)]
-    host.data["java"] = [java("orders", "8080, 8443", 256, 1024, 1), java("orders", "9090", None, 2048, 2), java("batch", "", 512, 512, 3)]
+    host.data["services"] = [service("svc-%d" % n, "Python", str(7000 + n)) for n in range(12)] + [
+        service("orders", "Java", "8080, 8443", 256, 1024), service("batch", "Java", "", None, 512), service("nginx", "Nginx", "80, 443")]
     page = start(admin, db, host.url)
     admin.send(page.request.path, fields_of(page.get_data(as_text=True)))
     text = " ".join(cell(admin.get("/"), "Services and ports").split())
     for n in range(12):
-        assert "svc-%d %d" % (n, 7000 + n) in text
-    assert "orders 8080, 8443 Min 256 MB, max 1 GB" in text
-    assert "orders 9090 Min not set, max 2 GB" in text and "batch Min 512 MB, max 512 MB" in text and "idle" in text
-    assert "more" not in text and "<th scope=\"col\">Java services</th>" not in admin.get("/")
+        assert "svc-%d %d Python" % (n, 7000 + n) in text
+    assert "orders 8080, 8443 Java, min 256 MB, max 1 GB" in text
+    assert "batch Java, min not set, max 512 MB" in text and text.endswith("nginx 80, 443 Nginx |")
+    assert "more" not in text
+
+
+def test_overview(admin, viewer, db, host):
+    host.data["services"] = [service("orders", "Java", "8080", 1024, 4096, 3072), service("shop.py", "Python", "8200", used=512),
+                             service("gone.js", "Node.js", used=700)]
+    host.data["memory"].update(total_gb=32.0, used_gb=16.0)
+    host.data["disks"][0].update(used_percent=91.0)
+    page = start(admin, db, host.url)
+    services = "k." + fid(db, "services")
+    fields = fields_of(page.get_data(as_text=True))
+    assert "tab-overview" not in page.get_data(as_text=True)  # nothing to see before it is saved
+    last = [f for f in fields if f[0] == services][-1]
+    admin.send(page.request.path, [f for f in fields if f != last])
+    page = viewer.get("/servers/%s" % db.servers.find_one()["_id"])
+    assert page.index(">Overview</button>") < page.index(">General info</button>")
+    part = page[page.index('id="tab-overview"'):page.index('id="tab-1"')]
+    words = " ".join(re.sub(r"<[^>]+>", " ", part).split())
+    assert "50% 16 GB of 32 GB in use" in words and "Free 16 GB" in words
+    assert "orders Java, min 1 GB, max 4 GB 3 GB" in words and "shop.py Python 512 MB" in words
+    assert "Everything else system and services not kept 12.5 GB" in words and "gone.js" not in words
+    assert "12.5% about 1 of 8 cores busy" in words and "/ 91%" in words and "orders 8080" in words
+    assert "style=" not in part  # the content security policy would block it
+
+
+def test_overview_of_a_manual_server(admin, db):
+    page = start(admin, db, "", how="manual")
+    fields = [f for f in fields_of(page.get_data(as_text=True)) if f[0] not in ("host", "ip")]
+    admin.send(page.request.path, fields + [("host", "db-01"), ("ip", "10.0.0.7")])
+    assert "tab-overview" not in admin.get("/servers/%s" % db.servers.find_one()["_id"])
+
+
+def saved_by_0_2(app, db):
+    """A server that version 0.2 saved: system services, two Java services, one row not kept in each list."""
+    from pathlib import Path
+
+    from bson import json_util
+
+    from edge import upgrade
+
+    old = json_util.loads((Path(__file__).parent / "saved_by_0_2.json").read_text())
+    for name, docs in old.items():
+        db[name].delete_many({})
+        db[name].insert_many(docs)
+    with app.app_context():
+        upgrade.run(db)
+        first = db.servers.find_one()
+        upgrade.run(db)
+        assert db.servers.find_one() == first
+    return "/servers/%s" % first["_id"]
+
+
+def kept(db):
+    import json
+
+    server, template = db.servers.find_one(), db.templates.find_one()
+    field = next(f for f in template["fields"] if f["path"] == ["services"])
+    rows = json.loads(server["reading"])["services"]
+    return sorted(row["name"] for r, row in zip(shape.list_rows(field, {"services": rows}), rows)
+                  if r["key"] in server["keep"][field["id"]])
+
+
+def test_servers_saved_by_0_2_are_converted(app, admin, db, host):
+    url = saved_by_0_2(app, db)
+    assert kept(db) == ["nginx", "orders"]  # billing and geth were unticked, sshd is a system service
+    page = admin.get(url)
+    assert "Services and ports (2)" in page and "Java services (" not in page and "sshd" not in page
+    assert "3 GB" in page and "edited, host says 1 GB" in page  # the edited maximum
+    text = cell(admin.get("/"), "What runs here")
+    assert "443, 80" in text and "sshd" not in text and "orders" in text
+    assert "app-01" not in admin.get("/?q=sshd")
+
+    # A new reading while the host still runs the older script
+    host.data["agent"]["version"] = "1.2"
+    host.data["java"] = [dict(name="orders", xms_mb=1, xmx_mb=2, memory_used_mb=3, user="x", ports="8080", pid=1)]
+    host.data["services"] = [dict(name=n, port=p, listens_on="", status="Running", user="x", unit="")
+                             for n, p in (("sshd", 22), ("nginx", 80), ("geth", 8545), ("report-api", 8200))]
+    db.servers.update_one({}, {"$set": {"url": host.url}})
+    assert "New reading received" in admin.post(url + "/read").get_data(as_text=True)
+    assert kept(db) == ["nginx", "orders"]
+
+    # The host now runs the new script, which can tell what report-api is
+    del host.data["java"]
+    host.data["agent"]["version"] = "1.3"
+    host.data["services"] = [service("orders", "Java"), service("billing", "Java"), service("nginx", "Nginx"), service("geth", "Geth"),
+                             service("report-api", "Python"), service("quiet-api", "Python"), service("jobs.py", "Python")]
+    admin.post(url + "/read")
+    assert kept(db) == ["jobs.py", "nginx", "orders", "report-api"]
+    host.data["services"].append(service("later.py", "Python"))
+    admin.post(url + "/read")
+    assert "later.py" not in kept(db)
 
 
 def test_unticked_service_is_not_in_the_list(admin, db, host):
     page = start(admin, db, host.url)
     services = "k." + fid(db, "services")
     admin.send(page.request.path, [(k, v) for k, v in fields_of(page.get_data(as_text=True)) if k != services])
-    assert "sshd" not in cell(admin.get("/"), "Services and ports")
+    assert "sample-app" not in cell(admin.get("/"), "Services and ports")
 
 
 def test_super_admin_chooses_the_columns(admin, editor, viewer, db, added):

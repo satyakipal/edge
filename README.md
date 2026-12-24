@@ -1,6 +1,6 @@
 # Edge
 
-Edge tracks the details of every server: host, CPU, memory, disks, network, services with their ports, and Java services with their minimum and maximum memory. A small Python script on each host answers when Edge asks. Nothing is pushed.
+Edge tracks the details of every server: host, CPU, memory, disks, network, and the Java, Python, Node.js, Nginx and Geth services with their ports and memory. A small Python script on each host answers when Edge asks. Nothing is pushed.
 
 Edge uses its own MongoDB database, `edge`. It can sit on the same MongoDB server as Pulse, but it never opens Pulse's database.
 
@@ -70,6 +70,8 @@ Look after it with `systemctl status edge-agent` and `journalctl -u edge-agent`.
 | Editor | Also change values, add notes and ask a host for a new reading |
 | Super Admin | Also add and delete servers, choose which rows to keep, and manage templates, list columns, dropdown lists and users |
 
+- **Overview** is the first tab of a server: CPU, memory by service, disks and ports, drawn from its latest reading.
+- **Services and ports** holds Java, Python, Node.js, Nginx and Geth services, with minimum and maximum memory for Java. System services are left out. Host scripts older than 1.3 still work, but cannot tell most Python and Node.js services apart, so update them.
 - **Templates** decide which fields Edge keeps, their label and tab, and which show in the server list. Make one from any address that answers with JSON. "Standard Linux server" matches the host script.
 - **List columns** decides what the server list shows, for everyone. Open it with "Choose columns" on the list.
 - **Add server through URL:** enter `http://HOST:9105/edge`, choose the template, check the tabs, untick rows to ignore, and save.

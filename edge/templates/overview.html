@@ -1,0 +1,12 @@
+{% macro overview(ov) %}<div class="ovw">
+{% if ov.memory %}<section class="ov-panel ov-mem"><h2>Memory: who uses it</h2><p class="ov-big"><span class="{{ 'warn-ink' if ov.memory.hot }}">{{ ov.memory.percent }}%</span> <small>{{ ov.memory.used }} of {{ ov.memory.total }} in use</small></p>
+  <ul class="tower">{% for p in ov.memory.parts %}<li data-h="{{ p.height }}"><i class="{{ p.css }}"></i><span><b>{{ p.name }}</b> <small>{{ p.note }}</small></span><span class="tnum">{{ p.text }}</span></li>{% endfor %}</ul>
+  <p class="ov-foot">{% if ov.memory.java_max %}The Java services with a maximum use {{ ov.memory.java_now }} now, and their maximums add up to {{ ov.memory.java_max }}. {% endif %}Very small parts are drawn a little larger so you can see them.</p></section>{% endif %}
+<div class="ov-side">
+{% if ov.cpu %}<section class="ov-panel"><h2>CPU</h2><p class="ov-big"><span class="{{ 'warn-ink' if ov.cpu.hot }}">{{ ov.cpu.percent }}%</span> <small>{% if ov.cpu.busy %}about {{ ov.cpu.busy }} of {{ ov.cpu.cores }} cores busy{% else %}in use{% endif %}</small></p>
+  <div class="ov-cores {{ 'hot' if ov.cpu.hot }}" aria-hidden="true">{% for b in ov.cpu.blocks %}<span><i data-w="{{ b }}"></i></span>{% endfor %}</div>
+  {% if ov.cpu.load %}<p class="ov-foot">Load: {% for label, value in ov.cpu.load %}{{ value }} ({{ label }}){% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}</section>{% endif %}
+{% if ov.disks %}<section class="ov-panel"><h2>Disks <small>a wider box is a bigger disk</small></h2><ul class="ov-disks">{% for d in ov.disks %}<li data-grow="{{ d.width }}" class="{{ 'hot' if d.hot }}"><span class="box" aria-hidden="true"><i data-hp="{{ d.percent }}"></i></span><b title="{{ d.mount }}">{{ d.mount }}</b><span class="pc">{{ d.text }}</span><small>{{ d.size }}</small></li>{% endfor %}</ul></section>{% endif %}
+<section class="ov-panel"><h2>Services and ports</h2>{% if ov.services %}<ul class="ov-chips">{% for s in ov.services %}<li class="{{ s.css }}" title="{{ s.type }}{{ ', ' + s.heap if s.heap }}"><b>{{ s.name }}</b> {{ s.ports or "no port" }}</li>{% endfor %}</ul>
+  <p class="ov-key">{% for name, css in ov.types %}<span><i class="{{ css }}"></i>{{ name }}</span>{% endfor %}</p>{% else %}<p class="ov-foot">No Java, Python, Node.js, Nginx or Geth service is kept for this server.</p>{% endif %}</section>
+</div></div>{% endmacro %}

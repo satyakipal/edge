@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "overview.html" import overview %}
 {% set viewing = mode == "view" %}{% set manual = server.source == "manual" %}
 {% macro mark(it) %}{% if it.edited %}<span class="caption">(edited, host says {{ it.host_text }})</span>{% endif %}{% endmacro %}
 {% macro core(key, label, locked) %}<label class="ff ff-third"><span class="ff-label">{{ label }} {% if locked and not viewing %}<span class="caption">(locked)</span>{% endif %}</span><input class="input tnum" {% if not locked %}name="{{ key }}" required{% endif %} value="{{ server[key] or request.form.get(key, '') }}" {{ "readonly" if viewing or locked }}></label>{% endmacro %}
@@ -21,7 +22,8 @@
     {% elif is_super_admin %}Change anything except host name and IP address, and tick the rows Edge should keep.
     {% else %}Change the values already here. Only a Super Admin can add or remove rows.{% endif %}</p>
   {% if server.last_error %}<p class="ff-error" role="alert">The last reading failed: {{ server.last_error }}</p>{% endif %}
-  <div class="form-tabs" role="tablist">{% for tab in tabs %}<button type="button" role="tab" class="form-tab" data-tab="tab-{{ loop.index }}">{{ tab.name }}{% if tab.lists and not tab.groups %} ({{ tab.lists|map(attribute="kept")|map("length")|sum }}){% endif %}</button>{% endfor %}<button type="button" role="tab" class="form-tab" data-tab="tab-notes">Notes{% if mode != "new" %} ({{ notes|length }}){% endif %}</button></div>
+  <div class="form-tabs" role="tablist">{% if ov %}<button type="button" role="tab" class="form-tab" data-tab="tab-overview">Overview</button>{% endif %}{% for tab in tabs %}<button type="button" role="tab" class="form-tab" data-tab="tab-{{ loop.index }}">{{ tab.name }}{% if tab.lists and not tab.groups %} ({{ tab.lists|map(attribute="kept")|map("length")|sum }}){% endif %}</button>{% endfor %}<button type="button" role="tab" class="form-tab" data-tab="tab-notes">Notes{% if mode != "new" %} ({{ notes|length }}){% endif %}</button></div>
+  {% if ov %}<div class="form-panel" data-panel id="tab-overview" role="tabpanel">{{ overview(ov) }}</div>{% endif %}
   {% for tab in tabs %}<div class="form-panel" data-panel id="tab-{{ loop.index }}" role="tabpanel">
     {% if loop.first %}<div class="group"><h2>Server</h2><div class="form-grid">
       {{ core("host", "Host name", locked.host) }}{{ core("ip", "IP address", locked.ip) }}

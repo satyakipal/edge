@@ -16,16 +16,10 @@ spec.loader.exec_module(agent)
 def test_reading_matches_the_sample():
     """The built-in template is made from the sample, so both must have the same fields."""
     sample = json.loads((Path(__file__).parent.parent / "edge" / "sample_reading.json").read_text())
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        sock.listen(1)
-        port = sock.getsockname()[1]
-        now = agent.reading()
+    now = agent.reading()
     assert set(now) == set(sample)
     for part in ("host", "cpu", "memory", "agent"):
         assert set(now[part]) == set(sample[part])
-    mine = next(s for s in now["services"] if s["port"] == port)
-    assert set(mine) == set(sample["services"][0]) and mine["listens_on"] == "127.0.0.1"
     assert set(now["disks"][0]) == set(sample["disks"][0])
 
 
@@ -92,3 +86,43 @@ def test_service_file():
     new = agent.unit("/usr/bin/python3", "/opt/edge-setup/edge_agent.py", "/opt/edge-setup/settings.env", 239)
     assert "Restart=always" in new and "User=edge-agent" in new
     assert "User=" not in agent.unit("/usr/bin/python3", "/opt/e.py", "/opt/s.env", 219)
+
+
+def test_finds_applications_and_not_system_services(tmp_path):
+    import subprocess
+    import sys
+    import time
+
+    (tmp_path / "shop").mkdir()
+    (tmp_path / "shop" / "app.py").write_text(
+        "import os, socket, time\ns = socket.socket(); s.bind(('127.0.0.1', 0)); s.listen(1)\n"
+        "print(s.getsockname()[1], flush=True)\nos.fork(); time.sleep(30)\n")
+    app = subprocess.Popen([sys.executable, "-u", "app.py", "--password=secret"], cwd=str(tmp_path / "shop"), stdout=subprocess.PIPE)
+    other = subprocess.Popen(["sleep", "30"])
+    try:
+        port = app.stdout.readline().decode().strip()
+        time.sleep(0.3)
+        rows = agent.services()
+        mine = [r for r in rows if r["name"] == "shop/app.py"]
+        assert len(mine) == 1 and mine[0]["type"] == "Python" and mine[0]["ports"] == port  # the forked worker is not a row
+        sample = json.loads((Path(__file__).parent.parent / "edge" / "sample_reading.json").read_text())
+        assert set(mine[0]) == set(sample["services"][0]) and mine[0]["listens_on"] == "127.0.0.1"
+        assert "sleep" not in str(rows) and "secret" not in str(rows)
+    finally:
+        subprocess.run(["pkill", "-P", str(app.pid)])
+        app.kill(), other.kill()
+
+
+@pytest.mark.parametrize("kind,command,name,system", [
+    ("Python", "python3 /usr/sbin/firewalld --nofork", "firewalld", True),
+    ("Python", "/usr/libexec/platform-python -Es /usr/sbin/tuned -l", "tuned", True),
+    ("Python", "python3 -W ignore /opt/shop/main.py x", "shop/main.py", False),
+    ("Python", "python3 -m http.server 80", "http.server", False),
+    ("Python", "/opt/shop/.venv/bin/python /opt/shop/.venv/bin/gunicorn -w 2 wsgi:app", "work gunicorn", False),
+    ("Python", "python3 /usr/bin/celery worker", "work celery", False),
+    ("Node.js", "node --require /opt/x.js dist/index.js", "dist/index.js", False),
+    ("Node.js", "node /usr/lib/node_modules/npm/bin/npm-cli.js start", "npm-cli.js", True),
+    ("Node.js", "node /srv/orders-api.js", "orders-api.js", False)])
+def test_script_names(kind, command, name, system):
+    script = agent.script_of(kind, command.split())
+    assert (agent.script_name(kind, script, "/srv/work"), agent.is_system(kind, script)) == (name, system)

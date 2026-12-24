@@ -23,7 +23,7 @@
       {% if core.environment and s.environment %}<span class="sub">{{ m.env_chip(s.environment) }}</span>{% endif %}{% if core.owner_team %}<span class="sub">{{ s.owner_team or "No owner team" }}</span>{% endif %}</td>{% endif %}
     {% for g in groups %}{% set cell = cells.get(g) %}{% set lines = cell.lines if cell else [] %}<td class="tnum">
       {% if cell and cell.rows %}<ul class="rows {{ 'two' if lines|length > 8 }}">{% for l in lines %}<li>{% if l.hot %}<span class="chip chip-c-amber">{{ l.text }}</span>{% else %}{{ l.text }}{% endif %}{% if l.sub %}<span class="sub">{{ l.sub }}</span>{% endif %}</li>{% else %}<li>None</li>{% endfor %}</ul>
-      {% elif lines %}<span class="main">{% if lines[0].number %}{{ lines[0].label }} {% endif %}{% if lines[0].hot %}<span class="chip chip-c-amber">{{ lines[0].text }}</span>{% else %}{{ lines[0].text }}{% endif %}</span>
+      {% elif lines %}<span class="main {{ 'num' if lines[0].number }}">{% if lines[0].number %}{{ lines[0].label }} {% endif %}{% if lines[0].hot %}<span class="chip chip-c-amber">{{ lines[0].text }}</span>{% else %}{{ lines[0].text }}{% endif %}</span>
       {% if lines|length > 1 %}<span class="sub">{% for l in lines[1:] %}{% if l.label %}{{ l.label }} {% endif %}{% if l.hot %}<span class="chip chip-c-amber">{{ l.text }}</span>{% else %}{{ l.text }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</span>{% endif %}
       {% endif %}</td>{% endfor %}
     <td><div class="actions">

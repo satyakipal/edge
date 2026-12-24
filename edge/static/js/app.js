@@ -37,6 +37,12 @@
       });
     }
 
+    /* Sizes in the Overview tab. Inline styles are blocked, so they arrive as data. */
+    each("[data-h]", function (el) { el.style.height = el.dataset.h + "px"; });
+    each("[data-w]", function (el) { el.style.width = el.dataset.w + "%"; });
+    each("[data-hp]", function (el) { el.style.height = el.dataset.hp + "%"; });
+    each("[data-grow]", function (el) { el.style.flexGrow = el.dataset.grow; });
+
     /* Which rows to keep */
     each("[data-picker]", function (box) {
       var ticks = box.querySelectorAll("[data-keep]"), head = box.querySelector("[data-toggle-all]");

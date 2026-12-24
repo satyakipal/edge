@@ -9,6 +9,8 @@ import urllib.request
 from typing import Any
 from urllib.parse import urlsplit
 
+from . import upgrade
+
 MAX_BYTES = 3 * 1024 * 1024
 
 
@@ -80,4 +82,4 @@ def fetch_json(url: str, cfg: dict) -> Any:
         data = {"items": data}
     if not isinstance(data, dict) or not data:
         raise FetchError("The answer from %s has no fields to show." % where)
-    return data
+    return upgrade.reading(data)

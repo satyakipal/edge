@@ -10,7 +10,7 @@ from flask_login import LoginManager, current_user
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from pymongo.errors import DuplicateKeyError
 
-from . import timefmt
+from . import timefmt, upgrade
 from .config import load_config
 from .db import get_db, init_db
 from .lists import Lists
@@ -18,7 +18,7 @@ from .rbac import ROLE_LABELS, can_edit, is_super_admin
 from .templates_store import Templates
 from .users import UserRepository, seed_bootstrap_admin
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 login_manager = LoginManager()
 csrf = CSRFProtect()
@@ -53,6 +53,7 @@ def create_app(config_path: Optional[str] = None, overrides: Optional[Dict[str, 
     _errors(app)
     with app.app_context():
         for step in (Lists(get_db()).seed, Templates(get_db()).seed,
+                     lambda: upgrade.run(get_db()),
                      lambda: seed_bootstrap_admin(get_db(), cfg["bootstrap_admin"])):
             _first_start(step)
     return app

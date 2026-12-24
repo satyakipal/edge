@@ -5,7 +5,7 @@ import json
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for)
 from flask_login import current_user, login_required
 
-from .. import audit, exports, mailer, shape
+from .. import audit, exports, mailer, overview, shape, upgrade
 from ..db import get_db, oid, utcnow
 from ..fetch import FetchError, fetch_json
 from ..list_columns import core_shown
@@ -44,8 +44,9 @@ def _notes(doc: dict) -> list:
 
 
 def _form(doc, template, mode, **extra):
+    tabs = shape.display(doc, template)
     return render_template("server_form.html", active="add" if mode == "new" else "list", server=doc, mode=mode,
-                           tabs=shape.display(doc, template), options=_options(template),
+                           tabs=tabs, ov=overview.build(tabs) if mode == "view" else None, options=_options(template),
                            notes=_notes(doc) if doc.get("_id") else [], mail_on=mailer.enabled(current_app.config["EDGE"]),
                            page_title=doc["host"] or "Add manually", **extra)
 
@@ -123,7 +124,7 @@ def check(draft_id):
     if template is None:
         flash("That reading has expired. Fetch the details again.", "error")
         return redirect(url_for("servers.choose"))
-    data = json.loads(draft["data"]) if draft["data"] else None
+    data = upgrade.reading(json.loads(draft["data"])) if draft["data"] else None
     doc = Servers.draft(template, draft["base"], data, draft["url"])
     if request.method == "POST":
         locked = {"host": bool(doc["host"]), "ip": bool(doc["ip"])}

@@ -9,6 +9,7 @@ from pymongo.errors import DuplicateKeyError
 from . import shape
 from .db import oid, utcnow
 from .lists import ListError, _clean
+from .upgrade import FORMAT
 
 SAMPLE = Path(__file__).with_name("sample_reading.json")
 
@@ -32,7 +33,7 @@ class Templates:
     def _doc(name, server_type, sub_type, sample_url, fields, identity, user) -> dict:
         now = utcnow()
         return {"name": name, "name_lower": name.lower(), "server_type": server_type, "sub_type": sub_type,
-                "sample_url": sample_url, "fields": fields, "identity": identity, "created_by": user,
+                "format": FORMAT, "sample_url": sample_url, "fields": fields, "identity": identity, "created_by": user,
                 "created_at": now, "updated_by": user, "updated_at": now}
 
     def all(self) -> List[dict]:

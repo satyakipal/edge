@@ -37,7 +37,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
-VERSION = "1.2"
+VERSION = "1.3"
 SERVICE = "edge-agent"
 FOLDER = os.path.dirname(os.path.abspath(__file__))
 PID_FILE = os.path.join(FOLDER, "edge_agent.pid")
@@ -285,64 +285,185 @@ def heap_mb(args, short, long):
     return size
 
 
-def processes():
-    """(services with their ports, Java services)."""
-    sockets = listeners()
-    services, java = {}, []
+TOOLS = {"gunicorn", "uvicorn", "hypercorn", "daphne", "waitress-serve", "celery", "uwsgi", "flask", "streamlit"}
+COMMON_FILES = {"app.py", "main.py", "run.py", "server.py", "manage.py", "wsgi.py", "__main__.py", "app.js", "main.js",
+                "index.js", "server.js", "start.js"}
+SYSTEM_FOLDERS = ("/usr/bin/", "/usr/sbin/", "/usr/lib/", "/usr/lib64/", "/usr/libexec/", "/usr/share/",
+                  "/bin/", "/sbin/", "/lib/", "/lib64/")
+WRAPPERS = {"npm", "npx", "yarn", "npm-cli.js", "npx-cli.js", "yarn.js"}
+# Options that are followed by a value, so the value is not the script.
+VALUE_OPTIONS = {"Python": {"-W", "-X", "--check-hash-based-pycs"},
+                 "Node.js": {"-r", "--require", "--import", "--loader", "--experimental-loader", "-C", "--conditions"}}
+
+
+def kind_of(pid, comm, args):
+    """Java, Python, Node.js, Nginx or Geth. Everything else is a system service and gives ''."""
+    try:
+        program = os.path.basename(os.readlink("/proc/%s/exe" % pid).replace(" (deleted)", ""))
+    except OSError:
+        program = ""  # not allowed to look
+    for name in (program, comm, os.path.basename(args[0]) if args else ""):
+        if name in ("java", "jsvc"):
+            return "Java"
+        if re.match(r"^(python[\d.]*|pypy[\d.]*|uwsgi|platform-python[\d.]*)$", name):
+            return "Python"
+        if name in ("node", "nodejs"):
+            return "Node.js"
+        if name in ("nginx", "openresty"):
+            return "Nginx"
+        if name == "geth":
+            return "Geth"
+    return ""
+
+
+def script_of(kind, args):
+    """The script, module or tool that Python or Node.js runs, or ''."""
+    skip = False
+    for i, arg in enumerate(args[1:], 1):
+        if skip:
+            skip = False
+        elif kind == "Python" and arg == "-m":
+            return args[i + 1] if i + 1 < len(args) else ""
+        elif arg in ("-c", "-e", "--eval", "-p", "--print"):
+            return ""
+        elif arg in VALUE_OPTIONS[kind]:
+            skip = True
+        elif not arg.startswith("-"):
+            return arg
+    return ""
+
+
+def script_name(kind, script, folder):
+    """A readable name: orders.py, shop/app.py for a common file name, or shop gunicorn for a tool."""
+    base = os.path.basename(script.rstrip("/"))
+    if base in TOOLS:
+        return ("%s %s" % (os.path.basename(folder), base)).strip()
+    if base in COMMON_FILES:
+        parent = os.path.basename(os.path.dirname(os.path.normpath(os.path.join(folder or "/", script))))
+        return "%s/%s" % (parent, base) if parent else base
+    return base
+
+
+def is_system(kind, script):
+    """Python and Node.js programs that belong to the operating system, such as firewalld or tuned."""
+    if os.path.basename(script) in TOOLS:
+        return False
+    return script.startswith(SYSTEM_FOLDERS) or "/.ansible/" in script or os.path.basename(script) in WRAPPERS
+
+
+def shared_memory_mb(pids):
+    """Memory of a program that runs as several processes. What they share is counted once, where Linux tells."""
+    total = 0
+    for pid in pids:
+        rollup = read("/proc/%s/smaps_rollup" % pid)
+        found = re.search(r"^Pss:\s+(\d+)", rollup, re.M) or re.search(
+            r"^VmRSS:\s+(\d+)", read("/proc/%s/status" % pid), re.M)
+        total += int(found.group(1)) if found else 0
+    return total // 1024
+
+
+def applications():
+    """{pid: details} of every Java, Python, Node.js, Nginx and Geth process, except this script."""
+    out = {}
     for pid in filter(str.isdigit, os.listdir("/proc")):
-        comm = read("/proc/%s/comm" % pid).strip()
-        if not comm:
-            continue  # the process ended while we were looking
-        status = read("/proc/%s/status" % pid)
+        if int(pid) == os.getpid():
+            continue
+        comm, status = read("/proc/%s/comm" % pid).strip(), read("/proc/%s/status" % pid)
         rss = re.search(r"^VmRSS:\s+(\d+)", status, re.M)
-        if not rss:
-            continue  # kernel thread
+        if not comm or not rss:
+            continue  # ended while we were looking, or a kernel thread
+        args = arguments(pid)
+        kind = kind_of(pid, comm, args)
+        if not kind:
+            continue
+        parent = re.search(r"^PPid:\s+(\d+)", status, re.M)
         uid = re.search(r"^Uid:\s+(\d+)", status, re.M)
         try:
             user = pwd.getpwuid(int(uid.group(1))).pw_name
         except (KeyError, AttributeError):
             user = uid.group(1) if uid else ""
-        open_ports = {}
-        try:
-            for fd in os.listdir("/proc/%s/fd" % pid):
-                try:
-                    link = os.readlink("/proc/%s/fd/%s" % (pid, fd))
-                except OSError:
-                    continue
-                inode = link[8:-1] if link.startswith("socket:[") else ""
+        main = bool(parent) and parent.group(1) == "1"  # started by systemd itself
+        name = script = ""
+        if kind == "Java":
+            name = java_name(args)
+        elif kind in ("Python", "Node.js"):
+            try:
+                folder = os.readlink("/proc/%s/cwd" % pid)
+            except OSError:
+                folder = ""
+            script = script_of(kind, args)
+            if is_system(kind, script) or os.path.basename(script) == os.path.basename(__file__):
+                continue
+            name = script_name(kind, script, folder) if script else ""
+        else:
+            name = kind.lower()
+        if kind != "Java" and kind != "Nginx" and main and unit_of(pid):
+            name = unit_of(pid)
+        out[pid] = {"name": name, "kind": kind, "user": user, "parent": parent.group(1) if parent else "",
+                    "args": args, "rss_kb": int(rss.group(1)), "script": script}
+    return out
+
+
+def services():
+    """One row for each Java, Python, Node.js, Nginx and Geth program. Worker processes count with their parent."""
+    apps, sockets = applications(), listeners()
+
+    def owner(pid):
+        """The process that started this worker, when both belong to one program."""
+        seen = set()
+        while pid not in seen:
+            seen.add(pid)
+            mine, above = apps[pid], apps.get(apps[pid]["parent"])
+            if mine["kind"] == "Java" or not above or above["kind"] != mine["kind"]:
+                break
+            if mine["name"] and mine["script"] != above["script"]:
+                break
+            pid = mine["parent"]
+        return pid
+
+    groups = {}
+    for pid in apps:
+        groups.setdefault(owner(pid), []).append(pid)
+    rows = []
+    for main, pids in groups.items():
+        app, ports, addresses = apps[main], set(), set()
+        for pid in pids:
+            for inode in socket_inodes(pid):
                 if inode in sockets:
-                    addr, port = sockets[inode]
-                    open_ports.setdefault(port, set()).add(addr)
-        except OSError:
-            pass  # not allowed to look, or the process ended
-        unit = unit_of(pid)
-        args = arguments(pid) if comm == "java" or comm.startswith("java") else []
-        name = java_name(args) if args else unit or comm
-        for port, addrs in open_ports.items():
-            row = services.setdefault((name, port), {"name": name, "port": port, "listens_on": set(),
-                                                     "status": "Running", "user": user, "unit": unit})
-            row["listens_on"] |= addrs
-        if unit and not open_ports:
-            services.setdefault((name, None), {"name": name, "port": None, "listens_on": set(),
-                                               "status": "Running", "user": user, "unit": unit})
-        if args:
-            java.append({"name": name, "xms_mb": heap_mb(args, "-Xms", "InitialHeapSize"),
-                         "xmx_mb": heap_mb(args, "-Xmx", "MaxHeapSize"),
-                         "memory_used_mb": int(rss.group(1)) // 1024, "user": user,
-                         "ports": ", ".join(str(p) for p in sorted(open_ports)), "pid": int(pid)})
-    with_port = {name for name, port in services if port is not None}
-    rows = [dict(r, listens_on=", ".join(sorted(r["listens_on"]))) for (name, port), r in services.items()
-            if port is not None or name not in with_port]
-    rows.sort(key=lambda r: (r["port"] is None, r["name"].lower(), r["port"] or 0))
-    return rows, sorted(java, key=lambda r: (r["name"].lower(), r["pid"]))
+                    addresses.add(sockets[inode][0])
+                    ports.add(sockets[inode][1])
+        if not app["name"] and not ports:
+            continue  # someone's Python or Node.js prompt
+        java = app["kind"] == "Java"
+        rows.append({"name": app["name"] or app["kind"], "type": app["kind"], "ports": ", ".join(map(str, sorted(ports))),
+                     "xms_mb": heap_mb(app["args"], "-Xms", "InitialHeapSize") if java else None,
+                     "xmx_mb": heap_mb(app["args"], "-Xmx", "MaxHeapSize") if java else None,
+                     "memory_used_mb": app["rss_kb"] // 1024 if len(pids) == 1 else shared_memory_mb(pids),
+                     "user": app["user"], "listens_on": ", ".join(sorted(addresses)), "pid": int(main)})
+    order = {"Java": 0, "Python": 1, "Node.js": 2, "Nginx": 3, "Geth": 4}
+    return sorted(rows, key=lambda r: (order[r["type"]], r["name"].lower(), r["pid"]))
+
+
+def socket_inodes(pid):
+    out = set()
+    try:
+        for fd in os.listdir("/proc/%s/fd" % pid):
+            try:
+                link = os.readlink("/proc/%s/fd/%s" % (pid, fd))
+            except OSError:
+                continue
+            if link.startswith("socket:["):
+                out.add(link[8:-1])
+    except OSError:
+        pass  # not allowed to look, or the process ended
+    return out
 
 
 def reading():
-    services, java = processes()
     return {
         "agent": {"version": VERSION, "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
         "host": host(), "cpu": cpu(), "memory": memory(), "disks": disks(), "network": network(),
-        "services": services, "java": java,
+        "services": services(),
     }
 
 

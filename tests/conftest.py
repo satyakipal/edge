@@ -23,6 +23,11 @@ SAMPLE = json.loads((Path(__file__).parent.parent / "edge" / "sample_reading.jso
 PASSWORD = "correct-horse-1"
 
 
+def service(name, kind, ports="", xms=None, xmx=None, used=100):
+    return {"name": name, "type": kind, "ports": ports, "xms_mb": xms, "xmx_mb": xmx, "memory_used_mb": used,
+            "user": "x", "listens_on": "", "pid": 1}
+
+
 @pytest.fixture
 def host():
     """A pretend host script. Change host.data to change the next reading."""
@@ -42,8 +47,7 @@ def host():
     server = HTTPServer(("127.0.0.1", 0), Handler)
     server.data, server.status, server.seen = copy.deepcopy(SAMPLE), 200, []
     server.data["host"].update(hostname="app-01", ip="10.0.0.1")
-    server.data["services"] += [{"name": "tomcat-orders", "port": 8080, "listens_on": "0.0.0.0", "status": "Running",
-                                 "user": "tomcat", "unit": ""}]
+    server.data["services"] += [service("tomcat-orders", "Java", "8080", 1024, 4096)]
     server.url = "http://127.0.0.1:%d/edge" % server.server_port
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server

@@ -26,15 +26,15 @@ LABELS = {
     "nat_ip": "NAT IP", "hostname": "Host name", "swap_total_gb": "Total swap", "swap_used_gb": "Swap used",
     "total_gb": "Total memory", "used_gb": "Used", "available_gb": "Available", "size_gb": "Size",
 }
-TITLES = {"services": "Services and ports", "java": "Java services", "cpu": "CPU"}
+TITLES = {"services": "Services and ports", "cpu": "CPU"}
 UNITS = [("_percent", "%"), ("_pct", "%"), ("_gb", "GB"), ("_mb", "MB"), ("_mbps", "Mbps"), ("_days", "days")]
 OFF = {("agent",)}                       # groups that start unticked
-COLUMNS_OFF = {"pid", "mac", "unit"}     # list columns that start unticked
+COLUMNS_OFF = {"pid", "mac", "unit", "listens_on"}     # list columns that start unticked
 IN_TABLE = {("host", "os"), ("cpu", "used_percent"), ("cpu", "cores"), ("cpu", "load_1m"),
             ("memory", "used_percent"), ("memory", "used_gb"), ("memory", "total_gb"),
-            ("disks",), ("services",), ("java",)}
-COLUMNS_IN_TABLE = {"mount", "used_percent", "name", "port", "xms_mb", "xmx_mb"}
-ROW_KEYS = ("name", "port", "mount", "interface", "path", "id")
+            ("disks",), ("services",)}
+COLUMNS_IN_TABLE = {"mount", "used_percent", "name", "type", "port", "ports", "xms_mb", "xmx_mb"}
+ROW_KEYS = ("name", "type", "port", "mount", "interface", "path", "id")
 HOST_NAMES = ("hostname", "host_name", "fqdn", "nodename", "host", "server_name", "server", "name")
 IP_NAMES = ("ip", "ip_address", "ipaddress", "primary_ip", "ipv4", "address")
 NAT_NAMES = ("nat_ip", "natip", "nat", "public_ip", "external_ip")
@@ -95,6 +95,8 @@ def discover(data: Dict[str, Any]) -> List[dict]:
 
     def walk(node, path):
         for key, value in node.items():
+            if not path and key == "from_old_script":
+                continue  # Edge's own mark, see upgrade.py
             here = path + [str(key)]
             if isinstance(value, dict) and len(here) < MAX_DEPTH:
                 walk(value, here)
@@ -258,11 +260,14 @@ def display(server: dict, template: dict) -> List[dict]:
         changed = row_edits.get(f["id"]) or {}
         for r in source:
             cells = []
+            mine = changed.get(r["key"]) or {}
+            kind = mine.get(column_id("type"), r["cells"].get(column_id("type")))
             for c in cols:
                 said = r["cells"].get(c["id"])
-                mine = changed.get(r["key"]) or {}
                 value = mine.get(c["id"], said)
-                cells.append({"column": c, "value": value, "raw": raw_text(value), "text": text(value, c["unit"]),
+                # A heap size is only for Java, so other services leave it blank instead of "Not set".
+                blank = value in (None, "") and c["key"] in ("xms_mb", "xmx_mb") and kind not in (None, "", "Java")
+                cells.append({"column": c, "value": value, "raw": raw_text(value), "text": "" if blank else text(value, c["unit"]),
                               "hot": is_hot(value, c["unit"]), "edited": c["id"] in mine,
                               "host_text": text(said, c["unit"])})
             rows.append({"key": r["key"], "cells": cells, "missing": bool(r.get("missing")),
@@ -272,17 +277,7 @@ def display(server: dict, template: dict) -> List[dict]:
 
 
 def is_services(field: dict) -> bool:
-    return field["kind"] == "list" and field["path"] == ["services"]
-
-
-def is_java(field: dict) -> bool:
-    return field["kind"] == "list" and field["path"] == ["java"]
-
-
-def _joined(fields: List[dict]) -> bool:
-    """Whether Java services show inside the services column, instead of in a column of their own."""
-    shown = [f for f in fields if f["keep"] and f["table"]]
-    return any(is_services(f) for f in shown) and any(is_java(f) for f in shown)
+    return field["kind"] == "list" and field["path"] == ["services"] and any(c["key"] == "type" for c in field["columns"])
 
 
 def table_groups(templates: List[dict]) -> List[str]:
@@ -290,67 +285,40 @@ def table_groups(templates: List[dict]) -> List[str]:
     out: List[str] = []
     for t in templates:
         identity = set(filter(None, (t.get("identity") or {}).values()))
-        joined = _joined(t["fields"])
         for f in t["fields"]:
             name = f["label"] if f["kind"] == "list" else f["group"]
-            if f["keep"] and f["table"] and f["id"] not in identity and name not in out and not (joined and is_java(f)):
+            if f["keep"] and f["table"] and f["id"] not in identity and name not in out:
                 out.append(name)
     return out
 
 
-def _by_key(row: dict) -> Dict[str, dict]:
+def by_key(row: dict) -> Dict[str, dict]:
     return {c["column"]["key"]: c for c in row["cells"]}
 
 
-def _heap(cells: Dict[str, dict]) -> str:
-    """'Min 1 GB, max 4 GB' from the ticked columns of a Java service."""
-    parts = ["%s %s" % (word, cells[key]["text"][:1].lower() + cells[key]["text"][1:])
-             for word, key in (("min", "xms_mb"), ("max", "xmx_mb")) if key in cells and cells[key]["column"]["table"]]
-    joined = ", ".join(parts)
-    return joined[:1].upper() + joined[1:]
+def heap_text(cells: Dict[str, dict]) -> str:
+    """'min 1 GB, max 4 GB' for a Java service, from the columns in `cells`."""
+    parts = []
+    for word, key in (("min", "xms_mb"), ("max", "xmx_mb")):
+        if key in cells and cells[key]["text"]:
+            parts.append("%s %s" % (word, "not set" if cells[key]["value"] in (None, "") else cells[key]["text"]))
+    return ", ".join(parts)
 
 
-def _row_line(row: dict, skip=()) -> dict:
-    cells = [c for c in row["cells"] if c["column"]["table"] and c["column"]["key"] not in skip]
-    return {"label": "", "text": " ".join(c["text"] for c in cells if c["value"] not in (None, "")),
-            "hot": any(c["hot"] for c in cells)}
-
-
-def service_lines(services: dict, java: dict) -> List[dict]:
-    """Every kept service with its ports, and the memory of those that are Java services."""
-    heaps = [(_by_key(r), r) for r in java["rows"]]
-    lines: Dict[tuple, dict] = {}
-    used = set()
-    for r in services["kept"]:
-        cells = _by_key(r)
-        name, port = (cells[k]["raw"] if k in cells else "" for k in ("name", "port"))
-        found = None
-        for mine, jrow in heaps:
-            ports = re.findall(r"\d+", mine["ports"]["raw"]) if "ports" in mine else [port]
-            if name and "name" in mine and mine["name"]["raw"] == name and port in ports:
-                found = jrow
-                used.add(jrow["key"])
-                break
-        rest = _row_line(r, ("port",))
-        line = lines.setdefault((rest["text"], found["key"] if found else ""),
-                                dict(rest, ports=[], sub=_heap(_by_key(found)) if found else ""))
-        if port and cells["port"]["column"]["table"]:
-            line["ports"].append(port)
-    for r in java["kept"]:  # chosen under Java services, but not found among the services above
-        if r["key"] not in used:
-            cells = _by_key(r)
-            ports = cells["ports"]["raw"] if "ports" in cells else ""
-            lines[("", r["key"])] = dict(_row_line(r, ("ports", "xms_mb", "xmx_mb")), sub=_heap(cells),
-                                         ports=[ports] if ports else [])
-    return [dict(l, text=" ".join(filter(None, (l["text"], ", ".join(l["ports"])))) or "Not set") for l in lines.values()]
+def _row_line(row: dict) -> dict:
+    """One row of a list, as a line in the server list: 'orders 8080, 8443' above 'Java, min 1 GB, max 4 GB'."""
+    ticked = {k: c for k, c in by_key(row).items() if c["column"]["table"]}
+    under = [ticked.pop("type")["text"]] if "type" in ticked and ticked["type"]["value"] else []
+    under.append(heap_text({k: ticked.pop(k) for k in ("xms_mb", "xmx_mb") if k in ticked}))
+    under = ", ".join(filter(None, under))
+    main = " ".join(c["text"] for c in ticked.values() if c["value"] not in (None, ""))
+    return {"label": "", "text": main or "Not set", "sub": under[:1].upper() + under[1:],
+            "hot": any(c["hot"] for c in ticked.values())}
 
 
 def table_cells(tabs: List[dict]) -> Dict[str, dict]:
     """{heading: {"rows": bool, "lines": [...]}} for one server in the list. Lists show every kept row."""
     out: Dict[str, dict] = {}
-    lists = [l for tab in tabs for l in tab["lists"]]
-    joined = _joined([l["field"] for l in lists])
-    java = next((l for l in lists if is_java(l["field"])), None) if joined else None
     for tab in tabs:
         for group, items in tab["groups"]:
             for it in items:
@@ -359,14 +327,6 @@ def table_cells(tabs: List[dict]) -> Dict[str, dict]:
                         {"label": it["field"]["label"], "text": it["text"], "hot": it["hot"],
                          "number": number(it["value"]) is not None})
         for lst in tab["lists"]:
-            if not lst["field"]["table"] or lst is java:
-                continue
-            if java and is_services(lst["field"]):
-                lines = service_lines(lst, java)
-            else:
-                lines = []
-                for r in lst["kept"]:
-                    line = _row_line(r, ("xms_mb", "xmx_mb"))
-                    lines.append(dict(line, text=line["text"] or "Not set", sub=_heap(_by_key(r))))
-            out[lst["field"]["label"]] = {"rows": True, "lines": lines}
+            if lst["field"]["table"]:
+                out[lst["field"]["label"]] = {"rows": True, "lines": [_row_line(r) for r in lst["kept"]]}
     return out
