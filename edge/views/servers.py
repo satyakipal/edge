@@ -12,12 +12,13 @@ from ..fetch import FetchError, fetch_json
 from ..list_columns import core_shown
 from ..lists import ENV, OWNER, TYPE, Lists
 from ..rbac import EDITOR, SUPER_ADMIN, is_super_admin, role_required
-from ..servers import ServerError, Servers
+from ..servers import STATUS, ServerError, Servers
 from ..templates_store import Templates
 
 bp = Blueprint("servers", __name__)
 SIZES = (10, 25, 50)
 MAX_NOTE = 4000
+FILTERS = ("q", "type", "env", "status")
 
 
 def _choices() -> dict:
@@ -60,9 +61,9 @@ def _form(doc, template, mode, **extra):
 @login_required
 def index():
     db = get_db()
-    args = {k: request.args.get(k, "") for k in ("q", "type", "env")}
+    args = {k: request.args.get(k, "") for k in FILTERS}
     size = request.args.get("size", 25, type=int)
-    result = Servers(db).find(args["q"], args["type"], args["env"], request.args.get("page", 1, type=int),
+    result = Servers(db).find(*args.values(), request.args.get("page", 1, type=int),
                               size if size in SIZES else 25)
     templates = {t["_id"]: t for t in Templates(db).all()}
     used = [templates[i] for i in templates if any(s["template_id"] == i for s in result["rows"])]
@@ -70,7 +71,7 @@ def index():
             if s["template_id"] in templates]
     return render_template("servers.html", active="list", page_title="List servers", args=args, result=result, rows=rows,
                            groups=shape.table_groups(used), types=Lists(db).values(TYPE), envs=Lists(db).values(ENV),
-                           core=core_shown(db), sizes=SIZES, any_server=bool(db.servers.estimated_document_count()),
+                           core=core_shown(db), statuses=STATUS, sizes=SIZES, any_server=bool(db.servers.estimated_document_count()),
                            mail_on=mailer.enabled(current_app.config["EDGE"]))
 
 
@@ -78,7 +79,7 @@ def index():
 @login_required
 def export():
     """The servers of the list, with its filters, as an Excel file."""
-    args = [request.args.get(k, "") for k in ("q", "type", "env")]
+    args = [request.args.get(k, "") for k in FILTERS]
     templates = {t["_id"]: t for t in Templates(get_db()).all()}
     rows = [(dict(s, host=names.label(s)), shape.display(s, templates[s["template_id"]]))
             for s in Servers(get_db()).matching(*args) if s["template_id"] in templates]
@@ -192,6 +193,9 @@ def read_now(server_id):
     doc, template = _server(server_id)
     if doc["source"] != "url":
         abort(404)
+    if doc.get("terminated"):
+        flash("This server is terminated, so Edge does not read it. A Super Admin can restore it.", "error")
+        return redirect(url_for("servers.view", server_id=doc["_id"]))
     servers = Servers(get_db())
     try:
         servers.reread(doc, template, fetch_json(doc["url"], current_app.config["EDGE"]), current_user.username)
@@ -214,6 +218,18 @@ def services(server_id):
     except ServerError as exc:
         flash(str(exc), "error")
     return redirect(url_for("servers.view", server_id=doc["_id"], _anchor="tab-all"))
+
+
+@bp.route("/servers/<server_id>/<any(terminate, restore):what>", methods=["POST"])
+@role_required(SUPER_ADMIN)
+def lifecycle(server_id, what):
+    servers = Servers(get_db())
+    doc = servers.get(server_id) or abort(404)
+    if servers.terminate(doc, current_user.username) if what == "terminate" else servers.restore(doc):
+        done = "terminated" if what == "terminate" else "restored"
+        audit.record("Server " + done, names.label(doc), doc["ip"])
+        flash("%s is %s" % (names.label(doc), "marked as terminated" if what == "terminate" else "active again"), "success")
+    return redirect(url_for("servers.view", server_id=doc["_id"]))
 
 
 @bp.route("/servers/<server_id>/delete", methods=["POST"])

@@ -35,7 +35,7 @@ def run(db, q: str, admin: bool) -> List[dict]:
         about = [s["server_type"], s["sub_type"], s["environment"], s["owner_team"]]
         if hit(" ".join([whole, s["nat_ip"]] + about)):
             groups["Servers"].append({"title": name, "url": link(), "sub": ", ".join(filter(None, [
-                s["ip"], "NAT " + s["nat_ip"] if s["nat_ip"] else ""] + about))})
+                "Terminated" if s.get("terminated") else "", s["ip"], "NAT " + s["nat_ip"] if s["nat_ip"] else ""] + about))})
         template = templates.get(s["template_id"])
         if not template:
             continue

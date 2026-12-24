@@ -115,3 +115,7 @@ dialog.modal{border:0;border-radius:14px;padding:0;width:min(460px,calc(100vw - 
 .cert-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0 0}.facts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px 24px;margin:16px 0}.facts-grid dt{color:var(--color-ink-mute);font-size:13px}.facts-grid dd{margin:3px 0 0;overflow-wrap:anywhere}.facts-grid .wide{grid-column:1/-1}.backend-ports{margin-top:16px}
 .copy-area{position:fixed;left:-9999px;top:0}
 .group.first{padding-top:14px}
+.filter-strip .search{flex:1 1 200px;max-width:340px}.filter-strip .select{min-width:130px}.lt .rows li:has(.sub){white-space:normal;min-width:240px;overflow-wrap:anywhere}
+/* terminated servers */
+.table.lt tbody tr.gone td,.table.lt tbody tr.gone:hover td,.table.lt tbody tr.gone td:last-child{background:#fdeaea}.chip-gone{background:#b42318;border-color:#b42318;color:#fff}.table.lt .gone .chip-gone{display:block;width:max-content;margin:4px 0}
+.gone-note{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:#fdeaea;color:#8f1d14;font-size:14px}

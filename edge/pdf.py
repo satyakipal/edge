@@ -135,6 +135,12 @@ class Report(FPDF):
         self.put(118, 47.2, "Last read " + read if read else "Entered manually", RIGHT - 118, "R")
         x = LEFT
         self.ink(8.5, WHITE, bold=True)
+        if server.get("terminated"):
+            text = "Terminated"
+            width = self.get_string_width(text) + 7
+            self.box(x, 55, width, 6.4, (190, 32, 46), radius=3.2)
+            self.put(x + 3.5, 56.3, text)
+            x += width + 3
         for value in (server["server_type"], server["sub_type"], server["environment"], server["owner_team"]):
             width = min(48, self.get_string_width(self.clean(value)) + 7) if value else 0
             if width and x + width <= RIGHT:

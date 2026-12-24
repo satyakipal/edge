@@ -13,6 +13,7 @@ from .db import oid, utcnow
 
 MAX_TEXT = 500
 MANUAL_ROWS = 200
+STATUS = ("Active", "Terminated")
 
 
 class ServerError(ValueError):
@@ -61,7 +62,7 @@ class Servers:
 
     # ---- list ----
     @staticmethod
-    def _query(q: str, server_type: str, environment: str) -> dict:
+    def _query(q: str, server_type: str, environment: str, status: str) -> dict:
         query: Dict[str, Any] = {}
         if q.strip():
             query["search"] = {"$regex": re.escape(" ".join(q.lower().split()))}
@@ -69,14 +70,17 @@ class Servers:
             query["server_type"] = server_type
         if environment:
             query["environment"] = environment
+        if status in STATUS:
+            query["terminated"] = {"$ne": None} if status == "Terminated" else None
         return query
 
-    def matching(self, q: str = "", server_type: str = "", environment: str = "") -> List[dict]:
+    def matching(self, q: str = "", server_type: str = "", environment: str = "", status: str = "") -> List[dict]:
         """Every server the filters let through, for the Excel file."""
-        return list(self.col.find(self._query(q, server_type, environment)).sort([("host_lower", 1), ("ip", 1)]))
+        return list(self.col.find(self._query(q, server_type, environment, status)).sort([("host_lower", 1), ("ip", 1)]))
 
-    def find(self, q: str = "", server_type: str = "", environment: str = "", page: int = 1, size: int = 25) -> dict:
-        query = self._query(q, server_type, environment)
+    def find(self, q: str = "", server_type: str = "", environment: str = "", status: str = "", page: int = 1,
+             size: int = 25) -> dict:
+        query = self._query(q, server_type, environment, status)
         total = self.col.count_documents(query)
         pages = max(1, -(-total // size))
         page = min(max(1, page), pages)
@@ -120,7 +124,9 @@ class Servers:
         try:
             doc["_id"] = self.col.insert_one(doc).inserted_id
         except DuplicateKeyError:
-            raise ServerError("%s is already in Edge." % doc["ip"])
+            other = self.col.find_one({"ip": doc["ip"]}) or {}
+            raise ServerError("%s is already in Edge%s." % (doc["ip"], ", as the terminated server %s" % names.short(other["host"])
+                                                            if other.get("terminated") else ""))
         return doc
 
     @staticmethod
@@ -322,6 +328,15 @@ class Servers:
         if not doc.get("nat_edited"):
             doc["nat_ip"] = now["nat_ip"]
         self._save(doc, template, user, version)
+
+    def terminate(self, doc: dict, user: str) -> bool:
+        """Everything about the server stays. Edge no longer reads the host. False when it already was terminated."""
+        change = {"$set": {"terminated": {"at": utcnow(), "by": user}, "last_error": ""}, "$inc": {"version": 1}}
+        return bool(self.col.update_one({"_id": doc["_id"], "terminated": None}, change).matched_count)
+
+    def restore(self, doc: dict) -> bool:
+        change = {"$unset": {"terminated": 1}, "$inc": {"version": 1}}
+        return bool(self.col.update_one({"_id": doc["_id"], "terminated": {"$ne": None}}, change).matched_count)
 
     def read_failed(self, doc: dict, message: str) -> None:
         self.col.update_one({"_id": doc["_id"]}, {"$set": {"last_error": message[:300]}})

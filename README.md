@@ -75,6 +75,7 @@ Look after it with `systemctl status edge-agent` and `journalctl -u edge-agent`.
 - **All services** lists everything that runs on the host. Only a Super Admin sees it, and ticks what else belongs in Services and ports. It needs host script 1.4; older scripts still work, but show less.
 - **Download** makes a PDF report or an Excel file with everything on the server's page, except All services.
 - **Server names** show up to the first dot. Point at a name for the full one, which the search also finds. Servers that share a short name show their IP address behind it.
+- **Mark as terminated**, at the bottom of a server's page, is for a Super Admin. The row turns light red, Edge stops reading the host, and nothing is deleted. **Restore server** undoes it.
 - **Export to Excel** on the list holds every server that the search and filters let through: one row each, and a sheet each for disks, services and other lists.
 - **Documents** is a tab of each server, and **Artifacts** lists the documents of all servers. Files can be up to 25 MB. They are kept in the `edge` database, so back that up; updates do not touch them.
 - **Domain Hub** shows when the certificate of every domain expires, and flags expired ones and those without data. Open an environment for the routing table, which can be copied. A domain name can exist only once.

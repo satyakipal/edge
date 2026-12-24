@@ -9,11 +9,11 @@
 {% block content %}
 {% if not viewing %}<form method="post" data-tabs data-busy="Saving…" id="server-form">{{ m.csrf() }}<input type="hidden" name="version" value="{{ version or server.version }}">{% endif %}
 <div class="card form-card">
-  <div class="form-head"><div class="form-title"><span class="badge-pill">{{ "New server" if mode == "new" else "Server" if can_edit else "View only" }}</span><h1 title="{{ server.full_host }}">{{ server.host or "Add manually" }}</h1></div>
+  <div class="form-head"><div class="form-title"><span class="badge-pill">{{ "New server" if mode == "new" else "Server" if can_edit else "View only" }}</span><h1 title="{{ server.full_host }}">{{ server.host or "Add manually" }}</h1>{% if server.terminated %}<span class="chip chip-gone">Terminated</span>{% endif %}</div>
     <div class="form-actions">{% if viewing %}
       <button type="button" class="btn btn-outline" data-dialog="dlg-download" data-action="{{ url_for('servers.download', server_id=server._id) }}" data-host-name="{{ server.host }}">Download</button>
       <button type="button" class="btn btn-outline" data-dialog="dlg-email" data-action="{{ url_for('servers.email', server_id=server._id) }}" data-host-name="{{ server.host }}">Email</button>
-      {% if can_edit %}{% if not manual %}<form method="post" action="{{ url_for('servers.read_now', server_id=server._id) }}" data-busy="Reading the host…">{{ m.csrf() }}<button class="btn btn-outline" type="submit">Read host now</button></form>{% endif %}
+      {% if can_edit %}{% if not manual and not server.terminated %}<form method="post" action="{{ url_for('servers.read_now', server_id=server._id) }}" data-busy="Reading the host…">{{ m.csrf() }}<button class="btn btn-outline" type="submit">Read host now</button></form>{% endif %}
       <a class="btn btn-primary" href="{{ url_for('servers.edit', server_id=server._id) }}">Edit server</a>{% endif %}
     {% else %}{% if mode == "edit" %}<a class="btn btn-outline" href="{{ url_for('servers.view', server_id=server._id) }}">Cancel</a>{% endif %}<button class="btn btn-primary" type="submit">Save server</button>{% endif %}</div></div>
   <p class="formnote muted">{% if viewing %}{% if manual %}Entered manually. Last changed {{ server.updated_at|when }} by {{ server.updated_by }}.{% else %}Last read {{ server.last_read_at|when }} from {{ server.url }}. Template: {{ server.template_name }}.{% endif %}
@@ -21,6 +21,7 @@
     {% elif mode == "new" %}Read from the host just now. Change anything except host name and IP address, untick what Edge should ignore, then save.
     {% elif is_super_admin %}Change anything except host name and IP address, and tick the rows Edge should keep.
     {% else %}Change the values already here. Only a Super Admin can add or remove rows.{% endif %}</p>
+  {% if server.terminated %}<p class="gone-note">Marked as terminated on {{ server.terminated.at|when }} by {{ server.terminated.by }}. Its details, notes and documents are kept, and Edge no longer reads this host.</p>{% endif %}
   {% if server.last_error %}<p class="ff-error" role="alert">The last reading failed: {{ server.last_error }}</p>{% endif %}
   <div class="form-tabs" role="tablist">{% if ov %}<button type="button" role="tab" class="form-tab" data-tab="tab-overview">Overview</button>{% endif %}{% for tab in tabs %}<button type="button" role="tab" class="form-tab" data-tab="tab-{{ loop.index }}">{{ tab.name }}{% if tab.lists and not tab.groups %} ({{ tab.lists|map(attribute="kept")|map("length")|sum }}){% endif %}</button>{% endfor %}{% if every %}<button type="button" role="tab" class="form-tab" data-tab="tab-all">All services ({{ every.rows|length }})</button>{% endif %}{% if viewing %}<button type="button" role="tab" class="form-tab" data-tab="tab-documents">Documents ({{ docs|length }})</button>{% endif %}<button type="button" role="tab" class="form-tab" data-tab="tab-notes">Notes{% if mode != "new" %} ({{ notes|length }}){% endif %}</button></div>
   {% if ov %}<div class="form-panel" data-panel id="tab-overview" role="tabpanel">{{ overview(ov) }}</div>{% endif %}
@@ -75,6 +76,7 @@
   <div class="form-foot"><button type="button" class="btn btn-outline" data-tab-step="-1">← Previous Tab</button><span class="muted" data-tab-text></span><button type="button" class="btn btn-outline" data-tab-step="1">Next Tab →</button></div>
 </div>
 {% if not viewing %}</form>{% else %}
-{% if is_super_admin %}<form method="post" class="saverow" action="{{ url_for('servers.delete', server_id=server._id) }}" data-confirm="Delete {{ server.host }} with its notes and documents from Edge? This cannot be undone.">{{ m.csrf() }}<button class="btn btn-outline danger" type="submit">Delete server</button></form>{% endif %}
+{% if is_super_admin %}<div class="saverow">{% if server.terminated %}<form method="post" action="{{ url_for('servers.lifecycle', server_id=server._id, what='restore') }}">{{ m.csrf() }}<button class="btn btn-outline" type="submit">Restore server</button></form>{% else %}<form method="post" action="{{ url_for('servers.lifecycle', server_id=server._id, what='terminate') }}" data-confirm="Mark {{ server.host }} as terminated? Edge keeps its details and stops reading it. You can restore it later.">{{ m.csrf() }}<button class="btn btn-outline danger" type="submit">Mark as terminated</button></form>{% endif %}
+<form method="post" action="{{ url_for('servers.delete', server_id=server._id) }}" data-confirm="Delete {{ server.host }} with its notes and documents from Edge? This cannot be undone.">{{ m.csrf() }}<button class="btn btn-outline danger" type="submit">Delete server</button></form></div>{% endif %}
 {{ m.share_dialogs(mail_on, "view") }}{% endif %}
 {% endblock %}

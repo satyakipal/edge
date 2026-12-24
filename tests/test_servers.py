@@ -436,3 +436,31 @@ def test_super_admin_chooses_the_columns(admin, editor, viewer, db, added):
     assert "Total CPU" not in cell(page, "CPU") and "Used 12.5%" in cell(page, "CPU")
     assert "10.0.0.1" in viewer.get("/servers/%s" % added["_id"])  # still on the server itself
     assert "4.18.0" in viewer.get("/")
+
+
+def test_terminated_server(admin, editor, viewer, db, added, host):
+    url = "/servers/%s" % added["_id"]
+    assert "Mark as terminated" in admin.get(url) and "Mark as terminated" not in editor.get(url)
+    assert editor.post(url + "/terminate").status_code == 403 and viewer.post(url + "/restore").status_code == 403
+    stale = fields_of(editor.get(url + "/edit"))
+    assert "marked as terminated" in admin.post(url + "/terminate").get_data(as_text=True)
+    first = db.servers.find_one()["terminated"]
+    admin.post(url + "/terminate")
+    assert db.servers.find_one()["terminated"] == first
+    assert "Someone else changed" in editor.send(url + "/edit", stale).get_data(as_text=True)
+
+    asked = len(host.seen)
+    assert "Read host now" not in editor.get(url) and "does not read it" in editor.post(url + "/read").get_data(as_text=True)
+    assert len(host.seen) == asked
+    assert 'class="gone"' in viewer.get("/") and 'class="gone"' in viewer.get("/?status=Terminated")
+    assert "No servers match" in viewer.get("/?status=Active")
+    book = load_workbook(io.BytesIO(viewer.http.get("/servers.xlsx?status=Terminated").data))
+    assert book["Servers"]["I2"].value.startswith("Terminated on")
+    assert viewer.http.get(url + "/download?format=pdf").data.startswith(b"%PDF")
+    page = start(admin, db, host.url)
+    assert "as the terminated server app-01" in admin.send(page.request.path, fields_of(page.get_data(as_text=True))).get_data(as_text=True)
+
+    editor.send(url + "/edit", change(fields_of(editor.get(url + "/edit")), "owner_team", ""))  # still editable
+    assert db.servers.find_one()["terminated"] == first
+    assert "active again" in admin.post(url + "/restore").get_data(as_text=True)
+    assert "New reading received" in editor.post(url + "/read").get_data(as_text=True) and 'class="gone"' not in viewer.get("/")
