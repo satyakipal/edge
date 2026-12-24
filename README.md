@@ -16,7 +16,7 @@ You need root, Python 3.9 and an address for MongoDB. Edge uses port 6002.
    ```
    git clone https://github.com/satyakipal/edge.git /opt/edge
    ```
-   The repository is private, so Git asks you to sign in. Enter your GitHub username, and a [personal access token](https://github.com/settings/personal-access-tokens) as the password. The token needs read access to the contents of this repository only. Do not put the token in the address, because Git would save it on the server.
+   The repository is public, so this needs no sign-in. Never commit passwords, tokens or real server details to it.
 3. Install and start it:
    ```
    cd /opt/edge && bash deploy/install.sh
