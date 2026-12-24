@@ -4,6 +4,7 @@ import json
 
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for)
 from flask_login import current_user, login_required
+from markupsafe import Markup
 
 from .. import audit, exports, mailer, names, overview, shape, timefmt, upgrade
 from ..db import get_db, oid, utcnow
@@ -34,6 +35,13 @@ def _options(template=None) -> dict:
     own = {f["list"] for f in (template or {}).get("fields", []) if f.get("list")}
     return {"server_type": lists.values(TYPE), "sub_types": lists.sub_types(), "environment": lists.values(ENV),
             "owner_team": lists.values(OWNER), "lists": {name: lists.values(name) for name in own}}
+
+
+def _problem(exc: Exception) -> None:
+    """Show what went wrong, with a link to the server that is in the way."""
+    other = getattr(exc, "server", None)
+    flash(Markup('{} <a href="{}">Open that server</a>').format(str(exc), url_for("servers.view", server_id=other["_id"]))
+          if other else str(exc), "error")
 
 
 def _server(server_id) -> tuple:
@@ -71,7 +79,7 @@ def index():
             if s["template_id"] in templates]
     return render_template("servers.html", active="list", page_title="List servers", args=args, result=result, rows=rows,
                            groups=shape.table_groups(used), types=Lists(db).values(TYPE), envs=Lists(db).values(ENV),
-                           core=core_shown(db), statuses=STATUS, sizes=SIZES, any_server=bool(db.servers.estimated_document_count()),
+                           core=core_shown(db), shared=sorted(names.shared()), statuses=STATUS, sizes=SIZES, any_server=bool(db.servers.estimated_document_count()),
                            mail_on=mailer.enabled(current_app.config["EDGE"]))
 
 
@@ -128,7 +136,7 @@ def add(how):
                                             "data": json.dumps(data) if data is not None else None}).inserted_id
             return redirect(url_for("servers.check", draft_id=draft))
         except (ServerError, FetchError) as exc:
-            flash(str(exc), "error")
+            _problem(exc)
     return render_template("add_start.html", active="add", how=how, options=_options(), templates=Templates(db).all(),
                            values=request.form, page_title="Add through URL" if how == "url" else "Add manually")
 
@@ -149,7 +157,7 @@ def check(draft_id):
         try:
             doc = Servers(db).create(doc, template, request.form, current_user.username, _choices())
         except ServerError as exc:
-            flash(str(exc), "error")
+            _problem(exc)
             return _form(doc, template, "new", locked=locked)
         note = request.form.get("note", "").strip()
         if note:
@@ -158,6 +166,10 @@ def check(draft_id):
         audit.record("Server added", names.label(doc), "%s, %s" % (doc["ip"], "through URL" if data is not None else "manually"))
         flash("%s saved" % names.label(doc), "success")
         return redirect(url_for("servers.index"))
+    try:  # say so before anyone fills in the form
+        Servers(db).check_free(doc["host"], doc["ip"])
+    except ServerError as exc:
+        _problem(exc)
     return _form(doc, template, "new", locked={"host": bool(doc["host"]), "ip": bool(doc["ip"])})
 
 
@@ -178,7 +190,7 @@ def edit(server_id):
             changed = Servers(get_db()).update(doc, template, request.form, is_super_admin(current_user),
                                                current_user.username, _choices())
         except ServerError as exc:
-            flash(str(exc), "error")
+            _problem(exc)
             return _form(doc, template, "edit", locked={"host": True, "ip": True}, version=request.form.get("version"))
         if changed:
             audit.record("Server changed", names.label(doc), ", ".join(changed))
@@ -203,7 +215,7 @@ def read_now(server_id):
         flash("New reading received. Edited values were kept.", "success")
     except (FetchError, ServerError) as exc:
         servers.read_failed(doc, str(exc))
-        flash(str(exc), "error")
+        _problem(exc)
     return redirect(url_for("servers.view", server_id=doc["_id"]))
 
 
@@ -216,7 +228,7 @@ def services(server_id):
             audit.record("Services chosen", names.label(doc))
         flash("Services and ports updated", "success")
     except ServerError as exc:
-        flash(str(exc), "error")
+        _problem(exc)
     return redirect(url_for("servers.view", server_id=doc["_id"], _anchor="tab-all"))
 
 
@@ -296,6 +308,6 @@ def email(server_id):
         audit.record("Details emailed", names.label(doc), ", ".join(to))
         flash("Details of %s sent to %s" % (names.label(doc), ", ".join(to)), "success")
     except mailer.MailError as exc:
-        flash(str(exc), "error")
+        _problem(exc)
     return redirect(url_for("servers.view", server_id=doc["_id"]) if request.form.get("back") == "view"
                     else url_for("servers.index"))

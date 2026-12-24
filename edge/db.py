@@ -47,6 +47,9 @@ def ensure_indexes(db: Database) -> None:
     db.readings.create_index([("at", ASCENDING)], expireAfterSeconds=7200, name="ttl")
     db.notes.create_index([("server_id", ASCENDING), ("at", DESCENDING)], name="server_notes")
     db.servers.create_index([("short_lower", ASCENDING)], name="short_name")
+    # Servers that already shared a name when this rule came have no name_key, except the oldest of them.
+    db.servers.create_index([("name_key", ASCENDING)], unique=True, name="uniq_name",
+                            partialFilterExpression={"name_key": {"$type": "string"}})
     db.documents.create_index([("server_id", ASCENDING), ("name_lower", ASCENDING)], unique=True, name="uniq_name")
     db.documents.create_index([("at", DESCENDING)], name="at")
     db.audit.create_index([("at", DESCENDING)], name="at")

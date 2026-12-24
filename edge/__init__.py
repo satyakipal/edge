@@ -18,7 +18,7 @@ from .rbac import ROLE_LABELS, can_edit, is_super_admin
 from .templates_store import Templates
 from .users import UserRepository, seed_bootstrap_admin
 
-__version__ = "0.5.1"
+__version__ = "0.5.2"
 
 login_manager = LoginManager()
 csrf = CSRFProtect()

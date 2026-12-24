@@ -17,7 +17,11 @@ STATUS = ("Active", "Terminated")
 
 
 class ServerError(ValueError):
-    pass
+    """`server` is the saved server that is in the way, if there is one."""
+
+    def __init__(self, message: str, server: Optional[dict] = None):
+        super().__init__(message)
+        self.server = server
 
 
 def _text(value: Any, limit: int = MAX_TEXT) -> str:
@@ -89,6 +93,18 @@ class Servers:
                 "first": (page - 1) * size + 1 if total else 0, "last": min(total, page * size)}
 
     # ---- a new server ----
+    def check_free(self, host: str, ip: str, server_id=None) -> None:
+        """Refuse a name or an IP address that another server has. Terminated servers keep theirs."""
+        others = {"_id": {"$ne": server_id}}
+        other = self.col.find_one(dict(others, ip=ip)) if ip else None
+        if other:
+            raise ServerError("%s is already in Edge, as the %sserver %s." % (
+                ip, "terminated " if other.get("terminated") else "", names.short(other["host"])), other)
+        other = self.col.find_one(dict(others, short_lower=names.short(host).lower())) if host else None
+        if other:
+            raise ServerError("The name %s is already in Edge, for the %sserver with IP address %s. Every server needs its own name." % (
+                names.short(host), "terminated " if other.get("terminated") else "", other["ip"]), other)
+
     @staticmethod
     def draft(template: dict, base: dict, data: Optional[dict] = None, url: str = "") -> dict:
         """An unsaved server, for the check-details screen."""
@@ -121,12 +137,13 @@ class Servers:
         doc.update(created_at=now, created_by=user, updated_at=now, updated_by=user,
                    last_read_at=now if doc["source"] == "url" else None, last_error="")
         self._finish(doc, template)
+        doc["name_key"] = doc["short_lower"]
+        self.check_free(doc["host"], doc["ip"])
         try:
             doc["_id"] = self.col.insert_one(doc).inserted_id
-        except DuplicateKeyError:
-            other = self.col.find_one({"ip": doc["ip"]}) or {}
-            raise ServerError("%s is already in Edge%s." % (doc["ip"], ", as the terminated server %s" % names.short(other["host"])
-                                                            if other.get("terminated") else ""))
+        except DuplicateKeyError:  # someone else saved it a moment ago
+            self.check_free(doc["host"], doc["ip"])
+            raise ServerError("Another server has this name or IP address. Try again.")
         return doc
 
     @staticmethod
@@ -296,7 +313,11 @@ class Servers:
         doc.update(updated_at=utcnow(), updated_by=user, version=version + 1)
         self._finish(doc, template)
         body = {k: v for k, v in doc.items() if k != "_id"}
-        if not self.col.update_one({"_id": doc["_id"], "version": version}, {"$set": body}).matched_count:
+        try:
+            saved = self.col.update_one({"_id": doc["_id"], "version": version}, {"$set": body}).matched_count
+        except DuplicateKeyError:
+            raise ServerError("Another server has the name %s. Nothing was changed." % names.short(doc["host"]))
+        if not saved:
             raise ServerError("Someone else changed this server while you had it open. Open it again to see their "
                               "changes, then make yours.")
 
@@ -315,6 +336,9 @@ class Servers:
         if now["ip"] and now["ip"] != doc["ip"]:
             raise ServerError("That address now answers as %s (%s), not %s. Nothing was changed."
                               % (names.short(now["host"]) or "another host", now["ip"], doc["ip"]))
+        if now["host"] and names.short(now["host"]).lower() != names.short(doc["host"]).lower():
+            self.check_free(now["host"], "", doc["_id"])
+            doc["name_key"] = names.short(now["host"]).lower()
         version = doc["version"]
         for f in template["fields"]:
             # Rows were never chosen for a list the template gained later: keep what is there now.

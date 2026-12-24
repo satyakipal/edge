@@ -32,9 +32,14 @@ def test_short_names(admin, viewer, db, host):
     assert load_workbook(io.BytesIO(res.data))["General info"]["B2"].value == "app-09"
     assert "app-09.dept" not in admin.get("/admin/audit")
 
-    add(admin, db, host, "app-09.other.example.com", "10.0.0.10")  # the same short name
+    # Saved before names had to be unique
+    other = add(admin, db, host, "app-10.other.example.com", "10.0.0.10")
+    db.servers.update_one({"_id": other["_id"]}, {"$set": {"host": "app-09.other.example.com", "short_lower": "app-09"}, "$unset": {"name_key": 1}})
+    upgrade.run(db)
+    assert "name_key" not in db.servers.find_one({"_id": other["_id"]})
     page = viewer.get("/")
     assert "app-09 (10.0.0.9)" in page and "app-09 (10.0.0.10)" in page
+    assert "This name belongs to more than one server" in page and page.count("Same name") == 2
     admin.send(url + "/edit", fields_of(admin.get(url + "/edit")))
     assert db.servers.find_one({"ip": "10.0.0.9"})["host"] == "app-09.dept.example.com"
 

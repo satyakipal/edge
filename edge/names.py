@@ -19,12 +19,13 @@ def short(host: str) -> str:
 def label(server: dict) -> str:
     """The short name. Servers that share one also show their IP address."""
     name = short(server["host"])
-    if has_app_context() and name.lower() in _shared():
+    if has_app_context() and name.lower() in shared():
         return "%s (%s)" % (name, server["ip"])
     return name
 
 
-def _shared() -> set:
+def shared() -> set:
+    """Names, in small letters, that more than one server has. Only servers saved before 0.5.2 can share one."""
     if "shared_names" not in g:
         g.shared_names = {r["_id"] for r in get_db().servers.aggregate(
             [{"$group": {"_id": "$short_lower", "n": {"$sum": 1}}}, {"$match": {"n": {"$gt": 1}}}])}

@@ -464,3 +464,41 @@ def test_terminated_server(admin, editor, viewer, db, added, host):
     assert db.servers.find_one()["terminated"] == first
     assert "active again" in admin.post(url + "/restore").get_data(as_text=True)
     assert "New reading received" in editor.post(url + "/read").get_data(as_text=True) and 'class="gone"' not in viewer.get("/")
+
+
+def test_server_names_are_unique(admin, db, added, host):
+    def manual(name, ip):
+        page = start(admin, db, "", how="manual")
+        fields = [f for f in fields_of(page.get_data(as_text=True)) if f[0] not in ("host", "ip")]
+        return admin.send(page.request.path, fields + [("host", name), ("ip", ip)]).get_data(as_text=True)
+
+    link = 'href="/servers/%s">Open that server' % added["_id"]
+    host.data["host"].update(hostname="APP-01.other.example.com", ip="10.0.0.2")
+    page = start(admin, db, host.url)
+    assert "The name APP-01 is already in Edge" in page.get_data(as_text=True)  # before the form is filled in
+    done = admin.send(page.request.path, fields_of(page.get_data(as_text=True))).get_data(as_text=True)
+    assert "with IP address 10.0.0.1" in done and link in done
+    assert "is already in Edge" in manual("App-01", "10.0.0.3") and db.servers.count_documents({}) == 1
+    admin.post("/servers/%s/terminate" % added["_id"])
+    assert "for the terminated server" in manual("app-01.x", "10.0.0.3")
+    admin.post("/servers/%s/restore" % added["_id"])
+    assert "app-011 saved" in manual("app-011", "10.0.0.3") and "This name belongs" not in admin.get("/")
+
+    # A host that is renamed can take a free name only
+    host.data["host"].update(hostname="app-011", ip="10.0.0.1")
+    read = "/servers/%s/read" % added["_id"]
+    assert "The name app-011 is already in Edge" in admin.post(read).get_data(as_text=True)
+    assert db.servers.find_one({"ip": "10.0.0.1"})["host"] == "app-01"
+    host.data["host"]["hostname"] = "app-02"
+    assert "New reading received" in admin.post(read).get_data(as_text=True)
+    assert "app-01 saved" in manual("app-01", "10.0.0.4")
+
+
+def test_two_people_saving_one_name(admin, db, added, monkeypatch, host):
+    from edge.servers import Servers
+
+    monkeypatch.setattr(Servers, "check_free", lambda *a: None)  # both looked before either saved
+    host.data["host"].update(hostname="app-01.x", ip="10.0.0.2")
+    page = start(admin, db, host.url)
+    assert "Another server has this name" in admin.send(page.request.path, fields_of(page.get_data(as_text=True))).get_data(as_text=True)
+    assert db.servers.count_documents({}) == 1

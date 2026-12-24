@@ -14,11 +14,12 @@
 {% endblock %}
 {% block content %}
 {% set show_address = core.ip or core.nat_ip %}{% set show_type = core.server_type or core.sub_type or core.environment or core.owner_team %}
+{% if shared %}<p class="same-note" role="status">{{ "This name belongs" if shared|length == 1 else "These names belong" }} to more than one server: {% for n in shared %}<a href="{{ url_for('servers.index', q=n) }}">{{ n }}</a>{{ ", " if not loop.last }}{% endfor %}. Every server needs its own name. Rename the host and press Read host now, or delete the server that is not needed.</p>{% endif %}
 <div class="card table-card">
 {% if rows %}
   <div class="table-wrap"><table class="table lt ga"><thead><tr><th scope="col">Server</th>{% if show_address %}<th scope="col">Address</th>{% endif %}{% if show_type %}<th scope="col">Type</th>{% endif %}{% for g in groups %}<th scope="col">{{ g }}</th>{% endfor %}<th scope="col">Actions</th></tr></thead><tbody>
   {% for s, cells in rows %}{% set name = s|label %}<tr class="{{ 'gone' if s.terminated }}">
-    <td><a class="link-btn host" href="{{ url_for('servers.view', server_id=s._id) }}" title="{{ s.host }}">{{ name }}</a>{% if s.terminated %}<span class="chip chip-gone">Terminated</span>{% endif %}
+    <td><a class="link-btn host" href="{{ url_for('servers.view', server_id=s._id) }}" title="{{ s.host }}">{{ name }}</a>{% if s.terminated %}<span class="chip chip-gone">Terminated</span>{% endif %}{% if s.short_lower in shared %}<span class="chip chip-c-amber chip-same">Same name</span>{% endif %}
       <span class="sub {{ 'warn' if s.last_error }}" {% if s.last_error %}title="{{ s.last_error }}"{% endif %}>{% if s.last_error %}Last read failed{% elif s.last_read_at %}{{ s.last_read_at|when("%d %b %H:%M", False) }}{% else %}Manual{% endif %}</span></td>
     {% if show_address %}<td class="ip">{% if core.ip %}{{ s.ip }}{% endif %}{% if core.nat_ip and s.nat_ip %}<span class="sub">NAT {{ s.nat_ip }}</span>{% endif %}</td>{% endif %}
     {% if show_type %}<td>{% if core.server_type or core.sub_type %}{{ [s.server_type if core.server_type, s.sub_type if core.sub_type]|select|join(", ") or "Not set" }}{% endif %}
