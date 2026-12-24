@@ -97,3 +97,7 @@ dialog.modal{border:0;border-radius:14px;padding:0;width:min(460px,calc(100vw - 
 /* The side bar and the header stay, and only the right pane scrolls. On narrow screens the whole page does. */
 @media(min-width:901px){.shell{height:100vh;overflow:hidden}.sidebar{height:100%}.nav{min-height:0;overflow-y:auto}.workspace{height:100%;min-height:0}.workspace-body{min-height:0;overflow-y:auto}.band,.filter-strip,.nav-bottom,.brand{flex:none}}
 .workspace-body{outline:none}
+.filter-strip .search{flex:1 1 200px;max-width:340px}.filter-strip .select{min-width:130px}.lt .rows li:has(.sub){white-space:normal;min-width:240px;overflow-wrap:anywhere}
+/* terminated servers */
+.table.lt tbody tr.gone td,.table.lt tbody tr.gone:hover td,.table.lt tbody tr.gone td:last-child{background:#fdeaea}.chip-gone{background:#b42318;border-color:#b42318;color:#fff}.table.lt .gone .chip-gone{display:block;width:max-content;margin:4px 0}
+.gone-note{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:#fdeaea;color:#8f1d14;font-size:14px}

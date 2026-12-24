@@ -15,11 +15,16 @@ TYPES = {"pdf": ("PDF", "application/pdf"),
          "xlsx": ("Excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
 
 
+def status(server: dict) -> str:
+    gone = server.get("terminated")
+    return "Terminated on %s" % timefmt.fmt(gone["at"]) if gone else "Active"
+
+
 def core_rows(server: dict) -> List[tuple]:
     return [("Host name", server["host"]), ("IP address", server["ip"]), ("NAT IP", server["nat_ip"] or "Not set"),
             ("Server type", server["server_type"] or "Not set"), ("Server sub type", server["sub_type"] or "Not set"),
             ("Environment", server["environment"] or "Not set"), ("Owner team", server["owner_team"] or "Not set"),
-            ("Last read", timefmt.fmt(server.get("last_read_at")) or "Entered manually")]
+            ("Last read", timefmt.fmt(server.get("last_read_at")) or "Entered manually"), ("Status", status(server))]
 
 
 def safe(text: str) -> str:
@@ -115,11 +120,11 @@ def server_list(servers: List[tuple]) -> bytes:
                 mine["rows"] += [(server, dict(zip(titles, (c["value"] for c in r["cells"])))) for r in lst["kept"]]
         rows.append((server, values))
     book = _Book()
-    book.sheet("Servers", [["Server", "IP address", "NAT IP", "Server type", "Server sub type", "Environment", "Owner team", "Last read"]
+    book.sheet("Servers", [["Server", "IP address", "NAT IP", "Server type", "Server sub type", "Environment", "Owner team", "Last read", "Status"]
                            + list(heads.values())]
                + [[s["host"], s["ip"], s["nat_ip"], s["server_type"], s["sub_type"], s["environment"], s["owner_team"],
-                   timefmt.fmt(s.get("last_read_at")) or "Entered manually"] + [values.get(k) for k in heads] for s, values in rows], "B2")
+                   timefmt.fmt(s.get("last_read_at")) or "Entered manually", status(s)] + [values.get(k) for k in heads] for s, values in rows], "B2")
     for title, lst in lists.items():
-        book.sheet(title, [["Server", "IP address", "Environment"] + lst["heads"]]
-                   + [[s["host"], s["ip"], s["environment"]] + [cells.get(h) for h in lst["heads"]] for s, cells in lst["rows"]], "B2")
+        book.sheet(title, [["Server", "IP address", "Environment", "Status"] + lst["heads"]]
+                   + [[s["host"], s["ip"], s["environment"], status(s).split(" ")[0]] + [cells.get(h) for h in lst["heads"]] for s, cells in lst["rows"]], "B2")
     return book.done()

@@ -4,8 +4,9 @@
   <div class="search">{{ m.icon("search") }}<input class="input" type="search" name="q" value="{{ args.q }}" placeholder="Search host, IP or service" aria-label="Search"></div>
   <select class="input select filter" name="type" aria-label="Server type" data-auto-submit>{{ m.options(types, args.type, "All server types") }}</select>
   <select class="input select filter" name="env" aria-label="Environment" data-auto-submit>{{ m.options(envs, args.env, "All environments") }}</select>
+  <select class="input select filter" name="status" aria-label="Status" data-auto-submit>{{ m.options(statuses, args.status, "All statuses") }}</select>
   <button class="btn btn-secondary" type="submit">Search</button>
-  {% if args.q or args.type or args.env %}<a class="btn btn-ghost" href="{{ url_for('servers.index') }}">Clear</a>{% endif %}
+  {% if args.q or args.type or args.env or args.status %}<a class="btn btn-ghost" href="{{ url_for('servers.index') }}">Clear</a>{% endif %}
   <span class="count tnum">Showing {{ rows|length }} of {{ result.total }}</span>
   {% if rows %}<a class="btn btn-secondary" href="{{ url_for('servers.export', **args) }}">Export to Excel</a>{% endif %}
   {% if is_super_admin %}<a class="btn btn-secondary" href="{{ url_for('admin.columns') }}">Choose columns</a><a class="btn btn-primary" href="{{ url_for('servers.choose') }}">Add server</a>{% endif %}
@@ -16,8 +17,8 @@
 <div class="card table-card">
 {% if rows %}
   <div class="table-wrap"><table class="table lt ga"><thead><tr><th scope="col">Server</th>{% if show_address %}<th scope="col">Address</th>{% endif %}{% if show_type %}<th scope="col">Type</th>{% endif %}{% for g in groups %}<th scope="col">{{ g }}</th>{% endfor %}<th scope="col">Actions</th></tr></thead><tbody>
-  {% for s, cells in rows %}{% set name = s|label %}<tr>
-    <td><a class="link-btn host" href="{{ url_for('servers.view', server_id=s._id) }}" title="{{ s.host }}">{{ name }}</a>
+  {% for s, cells in rows %}{% set name = s|label %}<tr class="{{ 'gone' if s.terminated }}">
+    <td><a class="link-btn host" href="{{ url_for('servers.view', server_id=s._id) }}" title="{{ s.host }}">{{ name }}</a>{% if s.terminated %}<span class="chip chip-gone">Terminated</span>{% endif %}
       <span class="sub {{ 'warn' if s.last_error }}" {% if s.last_error %}title="{{ s.last_error }}"{% endif %}>{% if s.last_error %}Last read failed{% elif s.last_read_at %}{{ s.last_read_at|when("%d %b %H:%M", False) }}{% else %}Manual{% endif %}</span></td>
     {% if show_address %}<td class="ip">{% if core.ip %}{{ s.ip }}{% endif %}{% if core.nat_ip and s.nat_ip %}<span class="sub">NAT {{ s.nat_ip }}</span>{% endif %}</td>{% endif %}
     {% if show_type %}<td>{% if core.server_type or core.sub_type %}{{ [s.server_type if core.server_type, s.sub_type if core.sub_type]|select|join(", ") or "Not set" }}{% endif %}

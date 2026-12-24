@@ -43,7 +43,7 @@ def test_export_follows_the_filters(admin, viewer, db, host):
     host.data["services"].append(service("=cmd()", "Python", "9"))
     add(admin, db, host, "one.x", "10.0.0.1")
     add(admin, db, host, "two.x", "10.0.0.2", "UAT")
-    assert "/servers.xlsx?q=&amp;type=&amp;env=UAT" in viewer.get("/?env=UAT")
+    assert "/servers.xlsx?q=&amp;type=&amp;env=UAT&amp;status=" in viewer.get("/?env=UAT")
     res = viewer.http.get("/servers.xlsx?env=UAT")
     assert "edge-servers-UAT-" in res.headers["Content-Disposition"]
     book = load_workbook(io.BytesIO(res.data))
@@ -51,8 +51,8 @@ def test_export_follows_the_filters(admin, viewer, db, host):
     assert [r[0] for r in rows] == ["Server", "two"] and rows[1][5] == "UAT"
     assert rows[1][rows[0].index("CPU: Used (%)")] == 12.5
     services = [[c.value for c in r] for r in book["Services and ports"]]
-    assert services[1][:4] == ["two", "10.0.0.2", "UAT", "sample-app"] and services[-1][3] == "=cmd()"
-    assert book["Services and ports"].cell(len(services), 4).data_type == "s" and "sshd" not in str(services)
+    assert services[1][:5] == ["two", "10.0.0.2", "UAT", "Active", "sample-app"] and services[-1][4] == "=cmd()"
+    assert book["Services and ports"].cell(len(services), 5).data_type == "s" and "sshd" not in str(services)
     assert len(list(load_workbook(io.BytesIO(viewer.http.get("/servers.xlsx").data))["Servers"])) == 3
 
 
