@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block content %}
+{% macro tick(name, label, on) %}<label class="check"><input type="checkbox" name="{{ name }}" value="1" {{ "checked" if on }}>{{ label }}</label>{% endmacro %}
+<form method="post" id="columns-form">{{ m.csrf() }}
+<div class="card formcard"><div class="form-head"><div class="form-title"><h1>Columns in the server list</h1></div><div class="form-actions"><a class="btn btn-outline" href="{{ url_for('servers.index') }}">Cancel</a><button class="btn btn-primary" type="submit">Save columns</button></div></div>
+  <p class="formnote muted">Tick what the list shows. Everyone sees the same list. The host name always shows, and nothing is removed from the servers.</p>
+  <div class="colpick">{% for heading, items in core.items() %}<fieldset><legend>{{ heading }}</legend>{% for key, label, _ in items %}{{ tick("core." + key, label, shown[key]) }}{% endfor %}</fieldset>{% endfor %}</div></div>
+{% for t, used, groups in cards %}<div class="card formcard"><h2>{{ t.name }}</h2><p class="muted">Used by {{ used }} server{{ "" if used == 1 else "s" }}. A field that is missing here is not kept by <a href="{{ url_for('admin.template', template_id=t._id) }}">the template</a>.</p>
+  <input type="hidden" name="template.{{ t._id }}" value="1">
+  <div class="colpick">{% for g in groups %}<fieldset><legend>{{ g.name }}</legend>{% for x in g.ticks %}{{ tick(x.name, x.label, x.on) }}{% endfor %}</fieldset>{% endfor %}</div></div>{% endfor %}
+</form>
+{% endblock %}

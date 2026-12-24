@@ -39,13 +39,21 @@
 
     /* Which rows to keep */
     each("[data-picker]", function (box) {
-      var ticks = box.querySelectorAll("[data-keep]");
+      var ticks = box.querySelectorAll("[data-keep]"), head = box.querySelector("[data-toggle-all]");
       function count() {
         var n = 0;
         ticks.forEach(function (t) { n += t.checked ? 1 : 0; t.closest("tr").classList.toggle("off", !t.checked); });
         box.querySelector("[data-count]").textContent = n + " of " + ticks.length + " will be saved. The rest are ignored.";
+        if (head) { head.checked = n === ticks.length; head.indeterminate = n > 0 && n < ticks.length; }
       }
       ticks.forEach(function (t) { t.addEventListener("change", count); });
+      if (head) {
+        head.addEventListener("change", function () {
+          var on = head.checked;
+          ticks.forEach(function (t) { t.checked = on; });
+          count();
+        });
+      }
       each("[data-all]", function (b) {
         b.addEventListener("click", function () {
           ticks.forEach(function (t) { t.checked = b.dataset.all === "1"; });

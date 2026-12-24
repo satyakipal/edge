@@ -26,7 +26,7 @@ def row_key(db, server, path, name):
 
 def test_add_through_url_shows_in_the_list(admin, added, host):
     page = admin.get("/")
-    for text in ("app-01", "10.0.0.1", "Application, Tomcat", "Production", "12.5%", "tomcat-orders 8080", "1 GB to 4 GB"):
+    for text in ("app-01", "10.0.0.1", "Application, Tomcat", "Production", "12.5%", "tomcat-orders 8080"):
         assert text in page, text
     assert host.seen[0]["Authorization"] == "Bearer sesame"
 
@@ -193,3 +193,67 @@ def test_email(viewer, added, monkeypatch, app):
     msg, to = sent[0]
     assert to == ["a@example.com", "b@example.com"] and msg["Subject"] == "Hi Bcc: x"
     assert [p.get_filename() for p in msg.iter_attachments()] == ["edge-app-01.pdf"]
+
+
+def cell(page, heading):
+    """The text of one column for the first server in the list."""
+    import re
+
+    heads = re.findall(r"<th[^>]*>(.*?)</th>", page)
+    row = re.search(r"<tbody>.*?</tr>", page, re.S).group()
+    cells = re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)
+    return " | ".join(re.sub(r"<[^>]+>", " ", part).strip() for part in cells[heads.index(heading)].split("</li>"))
+
+
+def test_list_shows_every_kept_service_with_its_memory(admin, db, host):
+    def service(name, port):
+        return {"name": name, "port": port, "listens_on": "0.0.0.0", "status": "Running", "user": "x", "unit": ""}
+
+    def java(name, ports, xms, xmx, pid):
+        return {"name": name, "xms_mb": xms, "xmx_mb": xmx, "memory_used_mb": 9, "user": "x", "ports": ports, "pid": pid}
+
+    host.data["services"] = [service("svc-%d" % n, 7000 + n) for n in range(12)] + [
+        service("orders", 8080), service("orders", 8443), service("orders", 9090), service("idle", None)]
+    host.data["java"] = [java("orders", "8080, 8443", 256, 1024, 1), java("orders", "9090", None, 2048, 2), java("batch", "", 512, 512, 3)]
+    page = start(admin, db, host.url)
+    admin.send(page.request.path, fields_of(page.get_data(as_text=True)))
+    text = " ".join(cell(admin.get("/"), "Services and ports").split())
+    for n in range(12):
+        assert "svc-%d %d" % (n, 7000 + n) in text
+    assert "orders 8080, 8443 Min 256 MB, max 1 GB" in text
+    assert "orders 9090 Min not set, max 2 GB" in text and "batch Min 512 MB, max 512 MB" in text and "idle" in text
+    assert "more" not in text and "<th scope=\"col\">Java services</th>" not in admin.get("/")
+
+
+def test_unticked_service_is_not_in_the_list(admin, db, host):
+    page = start(admin, db, host.url)
+    services = "k." + fid(db, "services")
+    admin.send(page.request.path, [(k, v) for k, v in fields_of(page.get_data(as_text=True)) if k != services])
+    assert "sshd" not in cell(admin.get("/"), "Services and ports")
+
+
+def test_super_admin_chooses_the_columns(admin, editor, viewer, db, added):
+    assert "Choose columns" in admin.get("/") and "Choose columns" not in editor.get("/")
+    for person in (editor, viewer):
+        person.get("/admin/list-columns", 403)
+    template = db.templates.find_one()
+
+    def shown():
+        return [(f["id"], f["table"], [f["table"] and c["table"] for c in f.get("columns", [])])
+                for f in db.templates.find_one()["fields"]]
+
+    before = shown()
+
+    fields = fields_of(admin.get("/admin/list-columns"), form="columns-form")
+    admin.send("/admin/list-columns", fields)  # saved as it was
+    assert shown() == before
+
+    name = lambda *path: "t.%s.%s" % (template["_id"], fid(db, *path))
+    off = {"core.nat_ip", "core.ip", name("cpu", "cores")}
+    fields = [(k, v) for k, v in fields if k not in off and not k.startswith(name("disks"))]
+    page = admin.send("/admin/list-columns", fields + [("core.owner_team", "1"), (name("host", "kernel"), "1")]).get_data(as_text=True)
+    assert ">Address</th>" not in page and ">Disks</th>" not in page and "10.0.0.1" not in page
+    assert "4.18.0" in page and "DV OPS</span></td>" in page
+    assert "Total CPU" not in cell(page, "CPU") and "Used 12.5%" in cell(page, "CPU")
+    assert "10.0.0.1" in viewer.get("/servers/%s" % added["_id"])  # still on the server itself
+    assert "4.18.0" in viewer.get("/")

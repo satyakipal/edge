@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from edge import shape
@@ -50,7 +52,7 @@ def test_template_from_any_api(admin, db, host):
     text = start_page.get_data(as_text=True)
     assert "10.9.9.9" in text and "x9" in text and "blue" not in text and "Waiting" in text
     admin.send(start_page.request.path, fields_of(text))
-    assert ">4<" in admin.get("/")
+    assert re.search(r">[A-Z][^<]* 4<", admin.get("/"))  # a number shows with its name
     # A template in use stays; new fields from a later reading arrive unticked.
     assert "can&#39;t be removed" in admin.post("/admin/templates/%s/delete" % template["_id"]).get_data(as_text=True)
     host.data["fresh"] = 1

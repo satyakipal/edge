@@ -10,8 +10,8 @@
       <div class="nav-group"><a class="nav-link {{ 'has-active' if active in ('list', 'add') }}" href="{{ url_for('servers.index') }}"><span class="nav-emoji">🖥️</span><span class="nav-text">Server Infrastructure</span></a>
         <div class="nav-children">{{ child("list", "servers.index", "📋", "List servers") }}{% if is_super_admin %}{{ child("add", "servers.choose", "➕", "Add server") }}{% endif %}</div></div>
       {% if is_super_admin %}
-      <div class="nav-group"><a class="nav-link {{ 'has-active' if active in ('templates', 'lists', 'users', 'audit') }}" href="{{ url_for('admin.templates') }}"><span class="nav-emoji">⚙️</span><span class="nav-text">Administration</span></a>
-        <div class="nav-children">{{ child("templates", "admin.templates", "🧩", "Server templates") }}{{ child("lists", "admin.lists", "🗂️", "Dropdown lists") }}{{ child("users", "admin.users", "👥", "Users") }}{{ child("audit", "admin.audit_trail", "🕑", "Audit trail") }}</div></div>
+      <div class="nav-group"><a class="nav-link {{ 'has-active' if active in ('templates', 'columns', 'lists', 'users', 'audit') }}" href="{{ url_for('admin.templates') }}"><span class="nav-emoji">⚙️</span><span class="nav-text">Administration</span></a>
+        <div class="nav-children">{{ child("templates", "admin.templates", "🧩", "Server templates") }}{{ child("columns", "admin.columns", "📊", "List columns") }}{{ child("lists", "admin.lists", "🗂️", "Dropdown lists") }}{{ child("users", "admin.users", "👥", "Users") }}{{ child("audit", "admin.audit_trail", "🕑", "Audit trail") }}</div></div>
       {% endif %}
     </nav>
     <div class="nav-bottom"><span class="caption">Version {{ app_version }}</span></div>

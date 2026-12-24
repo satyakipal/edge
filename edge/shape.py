@@ -271,39 +271,102 @@ def display(server: dict, template: dict) -> List[dict]:
     return [dict(t, groups=list(t["groups"].items())) for t in tabs.values()]
 
 
+def is_services(field: dict) -> bool:
+    return field["kind"] == "list" and field["path"] == ["services"]
+
+
+def is_java(field: dict) -> bool:
+    return field["kind"] == "list" and field["path"] == ["java"]
+
+
+def _joined(fields: List[dict]) -> bool:
+    """Whether Java services show inside the services column, instead of in a column of their own."""
+    shown = [f for f in fields if f["keep"] and f["table"]]
+    return any(is_services(f) for f in shown) and any(is_java(f) for f in shown)
+
+
 def table_groups(templates: List[dict]) -> List[str]:
     """Column headings the server list needs for these templates, in order."""
     out: List[str] = []
     for t in templates:
         identity = set(filter(None, (t.get("identity") or {}).values()))
+        joined = _joined(t["fields"])
         for f in t["fields"]:
             name = f["label"] if f["kind"] == "list" else f["group"]
-            if f["keep"] and f["table"] and f["id"] not in identity and name not in out:
+            if f["keep"] and f["table"] and f["id"] not in identity and name not in out and not (joined and is_java(f)):
                 out.append(name)
     return out
 
 
-def table_cells(tabs: List[dict]) -> Dict[str, List[dict]]:
-    """{heading: lines} for one server in the list. Lists show two rows and a count of the rest."""
-    out: Dict[str, List[dict]] = {}
+def _by_key(row: dict) -> Dict[str, dict]:
+    return {c["column"]["key"]: c for c in row["cells"]}
+
+
+def _heap(cells: Dict[str, dict]) -> str:
+    """'Min 1 GB, max 4 GB' from the ticked columns of a Java service."""
+    parts = ["%s %s" % (word, cells[key]["text"][:1].lower() + cells[key]["text"][1:])
+             for word, key in (("min", "xms_mb"), ("max", "xmx_mb")) if key in cells and cells[key]["column"]["table"]]
+    joined = ", ".join(parts)
+    return joined[:1].upper() + joined[1:]
+
+
+def _row_line(row: dict, skip=()) -> dict:
+    cells = [c for c in row["cells"] if c["column"]["table"] and c["column"]["key"] not in skip]
+    return {"label": "", "text": " ".join(c["text"] for c in cells if c["value"] not in (None, "")),
+            "hot": any(c["hot"] for c in cells)}
+
+
+def service_lines(services: dict, java: dict) -> List[dict]:
+    """Every kept service with its ports, and the memory of those that are Java services."""
+    heaps = [(_by_key(r), r) for r in java["rows"]]
+    lines: Dict[tuple, dict] = {}
+    used = set()
+    for r in services["kept"]:
+        cells = _by_key(r)
+        name, port = (cells[k]["raw"] if k in cells else "" for k in ("name", "port"))
+        found = None
+        for mine, jrow in heaps:
+            ports = re.findall(r"\d+", mine["ports"]["raw"]) if "ports" in mine else [port]
+            if name and "name" in mine and mine["name"]["raw"] == name and port in ports:
+                found = jrow
+                used.add(jrow["key"])
+                break
+        rest = _row_line(r, ("port",))
+        line = lines.setdefault((rest["text"], found["key"] if found else ""),
+                                dict(rest, ports=[], sub=_heap(_by_key(found)) if found else ""))
+        if port and cells["port"]["column"]["table"]:
+            line["ports"].append(port)
+    for r in java["kept"]:  # chosen under Java services, but not found among the services above
+        if r["key"] not in used:
+            cells = _by_key(r)
+            ports = cells["ports"]["raw"] if "ports" in cells else ""
+            lines[("", r["key"])] = dict(_row_line(r, ("ports", "xms_mb", "xmx_mb")), sub=_heap(cells),
+                                         ports=[ports] if ports else [])
+    return [dict(l, text=" ".join(filter(None, (l["text"], ", ".join(l["ports"])))) or "Not set") for l in lines.values()]
+
+
+def table_cells(tabs: List[dict]) -> Dict[str, dict]:
+    """{heading: {"rows": bool, "lines": [...]}} for one server in the list. Lists show every kept row."""
+    out: Dict[str, dict] = {}
+    lists = [l for tab in tabs for l in tab["lists"]]
+    joined = _joined([l["field"] for l in lists])
+    java = next((l for l in lists if is_java(l["field"])), None) if joined else None
     for tab in tabs:
         for group, items in tab["groups"]:
             for it in items:
                 if it["field"]["table"]:
-                    out.setdefault(group, []).append({"label": it["field"]["label"], "text": it["text"], "hot": it["hot"]})
+                    out.setdefault(group, {"rows": False, "lines": []})["lines"].append(
+                        {"label": it["field"]["label"], "text": it["text"], "hot": it["hot"],
+                         "number": number(it["value"]) is not None})
         for lst in tab["lists"]:
-            if not lst["field"]["table"]:
+            if not lst["field"]["table"] or lst is java:
                 continue
-            lines = []
-            for r in lst["kept"][:2]:
-                cells = [c for c in r["cells"] if c["column"]["table"]]
-                pair = [c for c in cells if c["column"]["key"] in ("xms_mb", "xmx_mb")]
-                rest = [c["text"] for c in cells if c not in pair and c["value"] not in (None, "")]
-                if any(c["value"] is not None for c in pair):
-                    rest.append(" to ".join(c["text"] for c in pair))
-                lines.append({"label": "", "text": " ".join(rest) or "Not set", "hot": any(c["hot"] for c in cells)})
-            more = len(lst["kept"]) - 2
-            if more > 0:
-                lines.append({"label": "", "text": "+%d more" % more, "hot": False})
-            out.setdefault(lst["field"]["label"], []).extend(lines or [{"label": "", "text": "None", "hot": False}])
+            if java and is_services(lst["field"]):
+                lines = service_lines(lst, java)
+            else:
+                lines = []
+                for r in lst["kept"]:
+                    line = _row_line(r, ("xms_mb", "xmx_mb"))
+                    lines.append(dict(line, text=line["text"] or "Not set", sub=_heap(_by_key(r))))
+            out[lst["field"]["label"]] = {"rows": True, "lines": lines}
     return out

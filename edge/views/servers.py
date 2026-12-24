@@ -8,6 +8,7 @@ from flask_login import current_user, login_required
 from .. import audit, exports, mailer, shape
 from ..db import get_db, oid, utcnow
 from ..fetch import FetchError, fetch_json
+from ..list_columns import core_shown
 from ..lists import ENV, OWNER, TYPE, Lists
 from ..rbac import EDITOR, SUPER_ADMIN, is_super_admin, role_required
 from ..servers import ServerError, Servers
@@ -64,7 +65,7 @@ def index():
             if s["template_id"] in templates]
     return render_template("servers.html", active="list", page_title="List servers", args=args, result=result, rows=rows,
                            groups=shape.table_groups(used), types=Lists(db).values(TYPE), envs=Lists(db).values(ENV),
-                           sizes=SIZES, any_server=bool(db.servers.estimated_document_count()),
+                           core=core_shown(db), sizes=SIZES, any_server=bool(db.servers.estimated_document_count()),
                            mail_on=mailer.enabled(current_app.config["EDGE"]))
 
 

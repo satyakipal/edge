@@ -2,7 +2,7 @@
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from .. import audit, shape
+from .. import audit, list_columns, shape
 from ..db import get_db
 from ..fetch import FetchError, fetch_json
 from ..lists import SUB, TYPE, ListError, Lists
@@ -83,6 +83,23 @@ def template_delete(template_id):
     except TemplateError as exc:
         flash(str(exc), "error")
     return redirect(url_for("admin.templates"))
+
+
+# ---- columns of the server list ----
+@bp.route("/list-columns", methods=["GET", "POST"])
+@role_required(SUPER_ADMIN)
+def columns():
+    db = get_db()
+    every = Templates(db).all()
+    if request.method == "POST":
+        list_columns.save(db, every, request.form, current_user.username)
+        audit.record("List columns changed", "Server list")
+        flash("The server list now shows the columns you chose", "success")
+        return redirect(url_for("servers.index"))
+    store = Templates(db)
+    return render_template("list_columns.html", active="columns", core=list_columns.CORE, shown=list_columns.core_shown(db),
+                           cards=[(t, store.used_by(t), list_columns.sections(t)) for t in every],
+                           page_title="List columns")
 
 
 # ---- dropdown lists ----

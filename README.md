@@ -68,9 +68,10 @@ Look after it with `systemctl status edge-agent` and `journalctl -u edge-agent`.
 |---|---|
 | Viewer | See the list and each server, download and email the details |
 | Editor | Also change values, add notes and ask a host for a new reading |
-| Super Admin | Also add and delete servers, choose which rows to keep, and manage templates, dropdown lists and users |
+| Super Admin | Also add and delete servers, choose which rows to keep, and manage templates, list columns, dropdown lists and users |
 
 - **Templates** decide which fields Edge keeps, their label and tab, and which show in the server list. Make one from any address that answers with JSON. "Standard Linux server" matches the host script.
+- **List columns** decides what the server list shows, for everyone. Open it with "Choose columns" on the list.
 - **Add server through URL:** enter `http://HOST:9105/edge`, choose the template, check the tabs, untick rows to ignore, and save.
 - **A new reading** keeps the values people edited and shows the host's value beside them.
 - **Email** works once the `mail` section of the settings is filled in.
