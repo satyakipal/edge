@@ -66,7 +66,10 @@ PY
 ) || fail "MongoDB could not be used. Correct mongo.uri in $CONF (Pulse's settings show the address), then run this again."
 
 echo "4/4 Service"
-chmod -R go+rX "$APP"  # the service user must be able to read the code
+# The service user must be able to read the code, but not .git, which can hold a sign-in.
+chmod go+rx "$APP"
+find "$APP" -mindepth 1 -maxdepth 1 ! -name .git -exec chmod -R go+rX {} +
+if [ -d .git ]; then chmod 700 .git; fi
 command -v restorecon >/dev/null && restorecon -R "$APP" /etc/edge || true
 install -m 644 deploy/edge.service /etc/systemd/system/edge.service
 systemctl daemon-reload

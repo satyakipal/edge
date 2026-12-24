@@ -12,17 +12,12 @@ You need root, Python 3.9 and an address for MongoDB. Edge uses port 6002.
    ```
    dnf install -y python39 git
    ```
-2. Give the server read access to this private repository:
+2. Get the code. It must be in `/opt/edge`:
    ```
-   ssh-keygen -t ed25519 -f /root/.ssh/edge_deploy -N ""
-   cat /root/.ssh/edge_deploy.pub
+   git clone https://github.com/satyakipal/edge.git /opt/edge
    ```
-   Add the printed line under [Deploy keys](https://github.com/satyakipal/edge/settings/keys). Leave write access off.
-3. Get the code. It must be in `/opt/edge`:
-   ```
-   git clone -c core.sshCommand="ssh -i /root/.ssh/edge_deploy" git@github.com:satyakipal/edge.git /opt/edge
-   ```
-4. Install and start it:
+   The repository is private, so Git asks you to sign in. Enter your GitHub username, and a [personal access token](https://github.com/settings/personal-access-tokens) as the password. The token needs read access to the contents of this repository only. Do not put the token in the address, because Git would save it on the server.
+3. Install and start it:
    ```
    cd /opt/edge && bash deploy/install.sh
    ```
@@ -31,11 +26,20 @@ You need root, Python 3.9 and an address for MongoDB. Edge uses port 6002.
    EDGE_MONGO_URI='mongodb://USER:PASSWORD@HOST:27017/?authSource=admin' bash deploy/install.sh
    ```
    The MongoDB user must be allowed to read and write the database `edge`.
-5. Open `http://SERVER:6002` and sign in with the user and password the installer printed. You choose a new password straight away.
+4. Open `http://SERVER:6002` and sign in with the user and password the installer printed. You choose a new password straight away.
 
 Settings are in `/etc/edge/config.yaml`. After changing them, run `systemctl restart edge`. The log is `journalctl -u edge`.
 
-**Update:** `cd /opt/edge && git pull && bash deploy/install.sh`. Settings and data are kept.
+## Get new changes
+
+```
+cd /opt/edge
+git pull && bash deploy/install.sh
+```
+
+The installer updates the packages and restarts Edge. Settings, users and data are kept.
+
+If the `agent` folder changed, copy it to each host again and run `bash install_agent.sh` there. The host keeps its settings.
 
 ## Install the host script
 
