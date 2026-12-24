@@ -1,4 +1,4 @@
-# Edge host script. Installed to /etc/systemd/system/edge-agent.service by install_agent.sh
+# Edge host script. Installed to /etc/systemd/system/edge-agent.service by edge-agent.yml
 [Unit]
 Description=Edge host script (read-only host details)
 After=network-online.target

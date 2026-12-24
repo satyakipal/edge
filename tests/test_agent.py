@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("edge_agent", Path(__file__).parent.parent / "agent" / "edge_agent.py")
+spec = importlib.util.spec_from_file_location("edge_agent", Path(__file__).parent.parent / "setup" / "edge_agent.py")
 agent = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(agent)
 
@@ -63,3 +63,32 @@ def test_only_known_callers():
     assert ask({"Authorization": "Bearer sesame"}) == 403
     agent.Handler.networks = []
     server.shutdown()
+
+
+def test_start_and_stop(tmp_path):
+    """Copied to a host, the setup directory works with python3 alone."""
+    import shutil
+    import subprocess
+    import sys
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    script = shutil.copy(agent.__file__, tmp_path)
+
+    def run(command):
+        done = subprocess.run([sys.executable, script, command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
+        return done.returncode, done.stdout.decode()
+
+    assert run("start")[0] == 1 and "EDGE_AGENT_TOKEN" in run("start")[1]  # no settings yet
+    (tmp_path / "settings.env").write_text("# note\nEDGE_AGENT_TOKEN=abc\nEDGE_AGENT_PORT=%d\nEDGE_AGENT_NAT_IP=203.0.113.7\n" % port)
+    try:
+        code, said = run("start")
+        assert code == 0 and ":%d/edge" % port in said
+        assert run("status")[0] == 0 and "Already running" in run("start")[1]
+        ask = urllib.request.Request("http://127.0.0.1:%d/edge" % port, headers={"Authorization": "Bearer abc"})
+        assert json.load(urllib.request.urlopen(ask))["host"]["nat_ip"] == "203.0.113.7"
+        assert run("restart")[0] == 0
+    finally:
+        assert "Stopped" in run("stop")[1]
+    assert run("status")[0] == 1

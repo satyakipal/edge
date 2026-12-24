@@ -33,7 +33,7 @@
 
     - name: Script
       ansible.builtin.copy:
-        src: ../../agent/edge_agent.py
+        src: ../../setup/edge_agent.py
         dest: /opt/edge-agent/edge_agent.py
         mode: "0755"
       notify: Restart the script
@@ -52,7 +52,7 @@
 
     - name: Service
       ansible.builtin.copy:
-        src: ../../agent/edge-agent.service
+        src: edge-agent.service
         dest: /etc/systemd/system/edge-agent.service
         mode: "0644"
       notify: Restart the script

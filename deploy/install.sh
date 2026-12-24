@@ -65,10 +65,26 @@ except Exception as exc:
 PY
 ) || fail "MongoDB could not be used. Correct mongo.uri in $CONF (Pulse's settings show the address), then run this again."
 
+# The setup directory is copied to every host, so it carries the token. A NAT IP typed there is kept.
+EDGE_CONFIG=$CONF .venv/bin/python - <<'PY'
+import os
+from edge.config import load_config
+agent, path = load_config()["agent"], "setup/settings.env"
+if os.path.exists(path):
+    lines = open(path, encoding="utf-8").read().splitlines()
+else:
+    lines = ["# Settings of the Edge host script. Restart it after a change: python3 edge_agent.py restart",
+             "EDGE_AGENT_TOKEN=", "EDGE_AGENT_PORT=%s" % agent["port"],
+             "# This host's NAT IP, if it has one. A host cannot find it by itself.", "EDGE_AGENT_NAT_IP="]
+lines = ["EDGE_AGENT_TOKEN=" + agent["token"] if l.startswith("EDGE_AGENT_TOKEN=") else l for l in lines]
+with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as fh:
+    fh.write("\n".join(lines) + "\n")
+PY
+
 echo "4/4 Service"
-# The service user must be able to read the code, but not .git, which can hold a sign-in.
+# The service user must be able to read the code. .git can hold a sign-in and setup holds the token, so they stay private.
 chmod go+rx "$APP"
-find "$APP" -mindepth 1 -maxdepth 1 ! -name .git -exec chmod -R go+rX {} +
+find "$APP" -mindepth 1 -maxdepth 1 ! -name .git ! -name setup -exec chmod -R go+rX {} +
 if [ -d .git ]; then chmod 700 .git; fi
 command -v restorecon >/dev/null && restorecon -R "$APP" /etc/edge || true
 install -m 644 deploy/edge.service /etc/systemd/system/edge.service

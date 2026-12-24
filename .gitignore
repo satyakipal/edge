@@ -9,3 +9,5 @@ config.yaml
 .DS_Store
 .idea/
 .vscode/
+setup/settings.env
+*.pid

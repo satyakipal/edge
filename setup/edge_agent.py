@@ -4,7 +4,16 @@
 It never pushes anything. Edge calls GET /edge when it needs a reading, and the script
 measures the host at that moment. Standard library only, Python 3.6 or newer.
 
-Settings (environment variables, see agent/edge-agent.env.example):
+  python3 edge_agent.py start     start it in the background; it keeps running after you log out
+  python3 edge_agent.py stop      stop it
+  python3 edge_agent.py restart   after changing settings.env or replacing this file
+  python3 edge_agent.py status    say whether it runs
+  python3 edge_agent.py --print   show a reading, without starting anything
+  python3 edge_agent.py           run in this window, e.g. under systemd
+
+Start it as root. Another user can only see their own services.
+
+Settings are read from settings.env beside this file. An environment variable of the same name wins.
   EDGE_AGENT_TOKEN   shared secret; the caller must send it as "Authorization: Bearer ..."
   EDGE_AGENT_ALLOW   comma-separated caller addresses or networks, e.g. 10.20.4.11,10.30.0.0/16
   EDGE_AGENT_BIND    address to listen on (default 0.0.0.0)
@@ -12,7 +21,6 @@ Settings (environment variables, see agent/edge-agent.env.example):
   EDGE_AGENT_IP      this host's IP address, when the guess is wrong
   EDGE_AGENT_NAT_IP  this host's NAT IP; a host cannot discover it by itself
 
-Run "edge_agent.py --print" to see a reading without starting the service.
 Command lines are never sent, because they can hold passwords.
 """
 import hmac
@@ -22,14 +30,20 @@ import os
 import platform
 import pwd
 import re
+import signal
 import socket
 import struct
+import subprocess
 import sys
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
-VERSION = "1.0"
+VERSION = "1.1"
+FOLDER = os.path.dirname(os.path.abspath(__file__))
+PID_FILE = os.path.join(FOLDER, "edge_agent.pid")
+LOG_FILE = os.path.join(FOLDER, "edge_agent.log")
 GB = 1024.0 ** 3
 LISTEN = "0A"
 REAL_FS = {"ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "nfs", "nfs4", "cifs", "vfat", "gfs2", "ocfs2"}
@@ -344,7 +358,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, reading())
         except Exception as exc:  # keep serving, and say what went wrong in the log
             self.log_error("reading failed: %r", exc)
-            return self.answer(500, {"error": "The host could not be read. See the edge-agent log."})
+            return self.answer(500, {"error": "The host could not be read. See the log of the host script."})
 
     def answer(self, code, body):
         data = json.dumps(body).encode("utf-8")
@@ -360,15 +374,102 @@ class Server(ThreadingMixIn, HTTPServer):
     daemon_threads = True
 
 
-def main():
-    if "--print" in sys.argv:
-        print(json.dumps(reading(), indent=2))
+# ---- settings, start and stop ----
+def load_settings(path):
+    for line in read(path).splitlines():
+        name, eq, value = line.strip().partition("=")
+        if eq and not name.startswith("#"):
+            os.environ.setdefault(name.strip(), value.strip().strip("'\""))
+
+
+def port():
+    return int(os.environ.get("EDGE_AGENT_PORT") or 9105)
+
+
+def running():
+    """The process started earlier from this folder, or 0."""
+    pid = read(PID_FILE).strip()
+    return int(pid) if pid.isdigit() and os.path.abspath(__file__) in arguments(pid) else 0
+
+
+def answers():
+    local = os.environ.get("EDGE_AGENT_BIND") or "127.0.0.1"
+    url = "http://%s:%d/healthz" % ("127.0.0.1" if local == "0.0.0.0" else local, port())
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        return opener.open(url, timeout=2).status == 200
+    except (OSError, ValueError):
+        return False
+
+
+def start():
+    if running():
+        print("Already running (process %d)." % running())
+    else:
+        with open(LOG_FILE, "w") as log:
+            process = subprocess.Popen([sys.executable, os.path.abspath(__file__)], cwd="/", start_new_session=True,
+                                       stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        for _ in range(20):
+            time.sleep(0.25)
+            if process.poll() is not None:
+                sys.exit("It did not start:\n" + (read(LOG_FILE).strip().splitlines() or ["no reason given"])[-1])
+            if answers():
+                break
+        else:
+            process.terminate()
+            sys.exit("It started but does not answer. See " + LOG_FILE)
+        with open(PID_FILE, "w") as fh:
+            fh.write(str(process.pid))
+        print("Started (process %d)." % process.pid)
+    print("Enter this address in Edge: http://%s:%d/edge" % (main_ip() or socket.gethostname(), port()))
+    if os.geteuid() != 0:
+        print("Note: you are not root, so only services of user %s will be seen." % pwd.getpwuid(os.geteuid()).pw_name)
+
+
+def stop():
+    pid = running()
+    if not pid:
+        print("Not running.")
         return
+    os.kill(pid, signal.SIGTERM)
+    for _ in range(40):
+        if not running():
+            break
+        time.sleep(0.1)
+    else:
+        sys.exit("Process %d did not stop." % pid)
+    os.remove(PID_FILE)
+    print("Stopped.")
+
+
+def status():
+    pid = running()
+    print("Running (process %d)." % pid if pid else "Not running.")
+    sys.exit(0 if pid else 1)
+
+
+def main():
+    load_settings(os.path.join(FOLDER, "settings.env"))
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    if command == "--print":
+        print(json.dumps(reading(), indent=2))
+    elif command == "restart":
+        stop()
+        start()
+    elif command in ("start", "stop", "status"):
+        {"start": start, "stop": stop, "status": status}[command]()
+    elif command:
+        sys.exit("Use: python3 edge_agent.py start, stop, restart, status or --print")
+    else:
+        serve()
+
+
+def serve():
     Handler.token = os.environ.get("EDGE_AGENT_TOKEN", "").strip()
     Handler.networks = allowed_networks()
     if not Handler.token and not Handler.networks:
-        sys.exit("Set EDGE_AGENT_TOKEN or EDGE_AGENT_ALLOW first, so that not everyone can read this host.")
-    bind = (os.environ.get("EDGE_AGENT_BIND", "0.0.0.0"), int(os.environ.get("EDGE_AGENT_PORT", "9105")))
+        sys.exit("Set EDGE_AGENT_TOKEN in settings.env first, so that not everyone can read this host.")
+    bind = (os.environ.get("EDGE_AGENT_BIND") or "0.0.0.0", port())
     print("edge-agent %s listening on %s:%d" % ((VERSION,) + bind), flush=True)
     Server(bind, Handler).serve_forever()
 

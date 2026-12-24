@@ -39,29 +39,31 @@ git pull && bash deploy/install.sh
 
 The installer updates the packages and restarts Edge. Settings, users and data are kept.
 
-If the `agent` folder changed, copy it to each host again and run `bash install_agent.sh` there. The host keeps its settings.
+If `setup/edge_agent.py` changed, copy that one file to each host and run `python3 edge_agent.py restart` there.
 
-## Install the host script
+## Start the host script on a host
 
-It needs Python 3.6 or later, no packages, and runs as its own user on port 9105. The Edge server must be able to reach that port.
+Everything a host needs is in the `setup` directory. Installing Edge writes the token into `setup/settings.env`, so copy the directory from the Edge server and not from GitHub. The host needs Python 3.6 or later and no packages. The Edge server must be able to reach port 9105 on it.
 
-The token is the same on every host. Read it on the Edge server:
+1. On the Edge server, copy the directory to the host:
+   ```
+   scp -r /opt/edge/setup root@HOST:/opt/edge-setup
+   ```
+2. If the host has a NAT IP, set `EDGE_AGENT_NAT_IP` in `/opt/edge-setup/settings.env` there. You can also type it in Edge later.
+3. On the host, as root:
+   ```
+   cd /opt/edge-setup
+   python3 edge_agent.py start
+   ```
+   It keeps running after you log out, and prints the address to enter in Edge.
+4. To start it again after a reboot, add this line with `crontab -e`:
+   ```
+   @reboot /usr/bin/python3 /opt/edge-setup/edge_agent.py start
+   ```
 
-```
-grep -A4 '^agent:' /etc/edge/config.yaml
-```
+`stop`, `restart` and `status` work the same way as `start`. `--print` shows what the host reports. The log is `edge_agent.log` in the same directory. The script never sends command lines, because they can hold passwords.
 
-**One host.** Copy the `agent` folder there, then:
-
-```
-EDGE_AGENT_TOKEN='the token' EDGE_AGENT_NAT_IP='the NAT IP' bash install_agent.sh
-```
-
-A host cannot find out its own NAT IP, so give it here or type it in Edge. The installer prints the address to use in Edge. Its settings are in `/etc/edge-agent.env`.
-
-**Many hosts.** Use `deploy/ansible/edge-agent.yml`. The top of the file explains the variables.
-
-To see what a host reports: `python3 /opt/edge-agent/edge_agent.py --print`. The script never sends command lines, because they can hold passwords.
+**Many hosts.** `deploy/ansible/edge-agent.yml` installs it as a service with its own user instead. The top of the file explains the variables.
 
 ## Using Edge
 
@@ -88,5 +90,5 @@ The tests need a MongoDB they can write to. They use databases of their own and 
 | Folder | What it holds |
 |---|---|
 | `edge/` | The portal: `views/` pages, `servers.py` and `shape.py` the server records, `static/` the look |
-| `agent/` | The host script and its installer |
+| `setup/` | The host script, to copy to every host |
 | `deploy/` | Installer, service and Ansible playbook |
