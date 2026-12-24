@@ -74,7 +74,7 @@ Look after it with `systemctl status edge-agent` and `journalctl -u edge-agent`.
 - **Services and ports** holds Java, Python, Node.js, Nginx and Geth services, with minimum and maximum memory for Java. New ones that a later reading finds are added by themselves; ones that a Super Admin unticked stay out.
 - **All services** lists everything that runs on the host. Only a Super Admin sees it, and ticks what else belongs in Services and ports. It needs host script 1.4; older scripts still work, but show less.
 - **Download** makes a PDF report or an Excel file with everything on the server's page, except All services.
-- **Server names** show up to the first dot. Point at a name for the full one, which the search also finds. Servers that share a short name show their IP address behind it.
+- **Server names** show up to the first dot. Point at a name for the full one, which the search also finds. That name is unique, whatever the capitals, and a terminated server keeps its name. Servers saved before 0.5.2 that share one stay as they are: the list points them out and shows their IP address.
 - **Mark as terminated**, at the bottom of a server's page, is for a Super Admin. The row turns light red, Edge stops reading the host, and nothing is deleted. **Restore server** undoes it.
 - **Export to Excel** on the list holds every server that the search and filters let through: one row each, and a sheet each for disks, services and other lists.
 - **Documents** is a tab of each server, and **Artifacts** lists the documents of all servers. Files can be up to 25 MB. They are kept in the `edge` database, so back that up; updates do not touch them.

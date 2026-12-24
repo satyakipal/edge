@@ -8,6 +8,8 @@ import re
 from pathlib import Path
 from typing import Dict, List
 
+from pymongo.errors import DuplicateKeyError
+
 from . import shape
 
 SERVICES, JAVA = shape.field_id(["services"]), shape.field_id(["java"])
@@ -168,3 +170,9 @@ def run(db) -> None:
         s["format"] = FORMAT
         body = {k: v for k, v in s.items() if k != "_id"}
         db.servers.update_one({"_id": s["_id"], "format": {"$ne": FORMAT}}, {"$set": body})
+    # The oldest server with a name holds it. Others that share it stay as they are, and the list points them out.
+    for s in db.servers.find({"name_key": None, "short_lower": {"$gt": ""}}, {"short_lower": 1}).sort("_id", 1):
+        try:
+            db.servers.update_one({"_id": s["_id"], "short_lower": s["short_lower"]}, {"$set": {"name_key": s["short_lower"]}})
+        except DuplicateKeyError:
+            pass

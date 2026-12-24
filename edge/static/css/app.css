@@ -119,3 +119,4 @@ dialog.modal{border:0;border-radius:14px;padding:0;width:min(460px,calc(100vw - 
 /* terminated servers */
 .table.lt tbody tr.gone td,.table.lt tbody tr.gone:hover td,.table.lt tbody tr.gone td:last-child{background:#fdeaea}.chip-gone{background:#b42318;border-color:#b42318;color:#fff}.table.lt .gone .chip-gone{display:block;width:max-content;margin:4px 0}
 .gone-note{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:#fdeaea;color:#8f1d14;font-size:14px}
+.same-note{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--chip-amber-bg);color:var(--chip-amber-fg);font-size:14px}.same-note a,.flash a{color:inherit;font-weight:600;text-decoration:underline}.table.lt .chip-same{display:block;width:max-content;margin:4px 0}
