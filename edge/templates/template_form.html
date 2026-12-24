@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block back %}<a class="back-btn" href="{{ url_for('admin.templates') }}">{{ m.icon("back") }}<span>Back</span></a>{% endblock %}
+{% macro who(key, label) %}<label class="ff ff-third"><span class="ff-label">{{ label }}</span><select class="input select" name="identity.{{ key }}"><option value="">Type it for each server</option>{% for f in template.fields if f.kind == "value" and f.source == "host" %}<option value="{{ f.id }}" {{ "selected" if template.identity.get(key) == f.id }}>{{ f.path|join(".") }}</option>{% endfor %}</select></label>{% endmacro %}
+{% block content %}
+<form method="post" id="template-form">{{ m.csrf() }}
+<div class="card formcard"><div class="form-head"><div class="form-title"><span class="badge-pill">Template</span><h1>{{ template.name }}</h1></div><div class="form-actions"><button class="btn btn-primary" type="submit">Save template</button></div></div>
+  <p class="formnote muted">Used by {{ used }} server{{ "" if used == 1 else "s" }}. Changes show on them straight away.</p>
+  <div class="form-panel"><div class="form-grid">
+    <label class="ff ff-third"><span class="ff-label">Template name</span><input class="input" name="name" value="{{ template.name }}" required maxlength="80"></label>
+    <label class="ff ff-third"><span class="ff-label">Suggested server type</span><select class="input select" id="server_type" name="server_type">{{ m.options(types, template.server_type, "Any") }}</select></label>
+    <label class="ff ff-third"><span class="ff-label">Suggested sub type</span>{{ m.sub_type(sub_types, template.sub_type) }}</label>
+    {{ who("host", "Host name comes from") }}{{ who("ip", "IP address comes from") }}{{ who("nat_ip", "NAT IP comes from") }}
+  </div></div></div>
+<datalist id="tab-names">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+{% set identity = template.identity.values()|list %}
+{% for tab in names if tabs.get(tab) %}<div class="card formcard"><h2>{{ tab }}</h2><div class="table-wrap"><table class="table edit fields"><thead><tr><th scope="col">Keep</th><th scope="col">In server list</th><th scope="col">Label</th><th scope="col">Tab</th><th scope="col">Field in the reading</th></tr></thead><tbody>
+  {% for f in tabs[tab] if f.id not in identity %}<tr><td><input type="checkbox" name="keep.{{ f.id }}" value="1" aria-label="Keep {{ f.label }}" {{ "checked" if f.keep }}></td><td><input type="checkbox" name="table.{{ f.id }}" value="1" aria-label="Show {{ f.label }} in the server list" {{ "checked" if f.table }}></td>
+    <td><input class="input" name="label.{{ f.id }}" value="{{ f.label }}" aria-label="Label" maxlength="80"></td><td><input class="input" name="tab.{{ f.id }}" value="{{ f.tab }}" aria-label="Tab" list="tab-names" maxlength="80"></td>
+    <td>{% if f.source == "own" %}{{ "Dropdown: " + f.list if f.list else "Typed by people" }} <label class="check"><input type="checkbox" name="drop.{{ f.id }}" value="1">Remove this field</label>{% else %}<code>{{ f.path|join(".") }}</code>{% if f.kind == "list" %} (list){% endif %}{% endif %}</td></tr>
+    {% for c in f.columns or [] %}<tr class="colrow"><td><input type="checkbox" name="ck.{{ f.id }}.{{ c.id }}" value="1" aria-label="Keep {{ c.label }}" {{ "checked" if c.keep }}></td><td><input type="checkbox" name="ct.{{ f.id }}.{{ c.id }}" value="1" aria-label="Show {{ c.label }} in the server list" {{ "checked" if c.table }}></td><td><input class="input" name="cl.{{ f.id }}.{{ c.id }}" value="{{ c.label }}" aria-label="Column label" maxlength="80"></td><td class="caption">Column of {{ f.label }}</td><td><code>{{ c.key }}</code></td></tr>{% endfor %}
+  {% endfor %}</tbody></table></div></div>{% endfor %}
+{# Identity fields and fields without a row above keep their settings #}
+{% for f in template.fields if f.id in identity %}<input type="hidden" name="keep.{{ f.id }}" value="1"><input type="hidden" name="label.{{ f.id }}" value="{{ f.label }}"><input type="hidden" name="tab.{{ f.id }}" value="{{ f.tab }}">{% endfor %}
+<div class="card formcard"><h2>Add a field of your own</h2><p class="muted">For something the host cannot tell, such as its location. People fill it in for each server.</p><div class="form-grid">
+  <label class="ff ff-third"><span class="ff-label">Label</span><input class="input" name="own_label" maxlength="80"></label>
+  <label class="ff ff-third"><span class="ff-label">Filled in by</span><select class="input select" name="own_list"><option value="">Typing</option>{% for n in lists %}<option value="{{ n }}">Dropdown list: {{ n }}</option>{% endfor %}</select></label>
+  <label class="ff ff-third"><span class="ff-label">Tab</span><input class="input" name="own_tab" list="tab-names" placeholder="General info" maxlength="80"></label></div>
+  <div class="saverow"><button class="btn btn-primary" type="submit">Save template</button></div></div>
+</form>
+<form method="post" action="{{ url_for('admin.template_refresh', template_id=template._id) }}" class="card formcard" data-busy="Reading the address…">{{ m.csrf() }}<h2>Look for new fields</h2><p class="muted">Read an address again to add fields this template does not have yet. Save your changes above first.</p><div class="addline"><input class="input" name="url" value="{{ template.sample_url }}" aria-label="Address to read" required placeholder="http://10.20.4.17:9105/edge"><button class="btn btn-secondary" type="submit">Read the fields</button></div></form>
+{% endblock %}

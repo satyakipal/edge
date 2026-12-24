@@ -1,0 +1,26 @@
+# Edge host script. Installed to /etc/systemd/system/edge-agent.service by install_agent.sh
+[Unit]
+Description=Edge host script (read-only host details)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=edge-agent
+Group=edge-agent
+EnvironmentFile=/etc/edge-agent.env
+ExecStart=/usr/bin/env python3 /opt/edge-agent/edge_agent.py
+Restart=on-failure
+RestartSec=5
+# It runs as its own user, not root. These two rights let it see which process owns a port.
+AmbientCapabilities=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+MemoryMax=128M
+CPUQuota=25%
+
+[Install]
+WantedBy=multi-user.target

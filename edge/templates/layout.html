@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% macro child(key, endpoint, emoji, label) %}<a class="nav-link nav-child {{ 'active' if active == key }}" href="{{ url_for(endpoint) }}" {% if active == key %}aria-current="page"{% endif %}><span class="nav-emoji">{{ emoji }}</span><span class="nav-text">{{ label }}</span></a>{% endmacro %}
+{% block body %}
+<div class="shell">
+  <aside class="sidebar" aria-label="Main navigation">
+    <a class="brand" href="{{ url_for('servers.index') }}"><span class="brand-mark">{{ m.icon("mark") }}</span><span class="wordmark">{{ app_name|lower }}</span><span class="brand-note">Maintained by DV OPS team</span></a>
+    <nav class="nav" aria-label="Menus">
+      <div class="nav-label">Menus</div>
+      <div class="nav-group"><a class="nav-link {{ 'has-active' if active in ('list', 'add') }}" href="{{ url_for('servers.index') }}"><span class="nav-emoji">🖥️</span><span class="nav-text">Server Infrastructure</span></a>
+        <div class="nav-children">{{ child("list", "servers.index", "📋", "List servers") }}{% if is_super_admin %}{{ child("add", "servers.choose", "➕", "Add server") }}{% endif %}</div></div>
+      {% if is_super_admin %}
+      <div class="nav-group"><a class="nav-link {{ 'has-active' if active in ('templates', 'lists', 'users', 'audit') }}" href="{{ url_for('admin.templates') }}"><span class="nav-emoji">⚙️</span><span class="nav-text">Administration</span></a>
+        <div class="nav-children">{{ child("templates", "admin.templates", "🧩", "Server templates") }}{{ child("lists", "admin.lists", "🗂️", "Dropdown lists") }}{{ child("users", "admin.users", "👥", "Users") }}{{ child("audit", "admin.audit_trail", "🕑", "Audit trail") }}</div></div>
+      {% endif %}
+    </nav>
+    <div class="nav-bottom"><span class="caption">Version {{ app_version }}</span></div>
+  </aside>
+  <main class="workspace">
+    <header class="band"><div class="band-row">
+      {% block back %}{% endblock %}
+      <div class="band-title"><h1 class="title-line"><span class="t-parent">{% if active in ('list', 'add') %}🖥️ Server Infrastructure{% elif active %}⚙️ Administration{% else %}{{ app_name }}{% endif %}</span><span class="t-sep" aria-hidden="true">/</span><span class="t-page">{{ page_title }}</span></h1></div>
+      <div class="topbar"><details class="usermenu"><summary class="user-chip"><span class="avatar sm">{{ initials(current_user.display_name) }}</span><span class="user-chip-text"><span class="user-chip-name">{{ current_user.display_name }}</span><span class="user-chip-role">{{ current_user.role_label }}</span></span></summary>
+        <div class="menu"><a href="{{ url_for('auth.password') }}">Change password</a><form method="post" action="{{ url_for('auth.logout') }}">{{ m.csrf() }}<button type="submit">Sign out</button></form></div></details></div>
+    </div></header>
+    {% block strip %}{% endblock %}
+    <section class="workspace-body">{% include "flash.html" %}{% block content %}{% endblock %}</section>
+  </main>
+</div>
+{% endblock %}

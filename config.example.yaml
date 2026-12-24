@@ -1,0 +1,50 @@
+# Edge configuration. The installer copies this to /etc/edge/config.yaml.
+# Every value can also come from the environment as EDGE__<SECTION>__<KEY>,
+# e.g. EDGE__MONGO__URI or EDGE__MAIL__PASSWORD.
+
+app:
+  name: Edge
+  # Long random string. The installer fills this in.
+  secret_key: change-me
+  # Set true when Edge is served over HTTPS, so session cookies are marked Secure.
+  session_cookie_secure: false
+  session_lifetime_minutes: 480
+  timezone: Asia/Dubai
+  timezone_label: GST
+
+mongo:
+  # The same MongoDB server as Pulse, but its own database. Edge never opens the Pulse database.
+  uri: mongodb://localhost:27017
+  db_name: edge
+  server_selection_timeout_ms: 5000
+
+agent:
+  # Shared secret of the Edge host script (EDGE_AGENT_TOKEN on every host). The installer fills this in.
+  # It is only sent to addresses that use this port and end in /edge.
+  token: ""
+  port: 9105
+  timeout_seconds: 15
+  # For https:// addresses signed by a company certificate authority: path to its .pem file.
+  ca_file: ""
+
+mail:
+  # Outgoing mail for "Email server details". Leave host empty to switch it off.
+  host: ""
+  port: 25
+  starttls: true
+  ssl: false
+  username: ""
+  password: ""
+  from_address: ""
+  from_name: Edge
+  # Optional: only allow these recipient domains, e.g. [company.com]
+  allowed_domains: []
+
+bootstrap_admin:
+  # Used only while no active Super Admin exists. The password must be changed at first sign-in.
+  username: admin
+  password: ""
+  display_name: Super Admin
+
+logging:
+  level: INFO

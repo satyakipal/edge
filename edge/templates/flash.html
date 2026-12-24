@@ -1,0 +1,1 @@
+{% with items = get_flashed_messages(with_categories=true) %}{% if items %}<ul class="flash" role="status">{% for kind, text in items %}<li class="{{ kind if kind in ('success', 'error', 'info') else 'info' }}">{{ text }}</li>{% endfor %}</ul>{% endif %}{% endwith %}

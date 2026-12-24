@@ -1,0 +1,11 @@
+{
+ "agent": {"version": "1.0", "read_at": "2026-12-24T07:00:00Z"},
+ "host": {"hostname": "sample", "ip": "192.0.2.10", "nat_ip": "", "os": "Red Hat Enterprise Linux 8.6", "kernel": "4.18.0",
+          "architecture": "x86_64", "uptime_days": 41.2, "timezone": "+04"},
+ "cpu": {"cores": 8, "model": "Sample CPU", "used_percent": 12.5, "load_1m": 0.4, "load_5m": 0.3, "load_15m": 0.2},
+ "memory": {"total_gb": 32.0, "used_gb": 12.4, "available_gb": 19.6, "used_percent": 38.8, "swap_total_gb": 8.0, "swap_used_gb": 0.0},
+ "disks": [{"mount": "/", "size_gb": 80.0, "used_gb": 31.0, "used_percent": 38.8, "file_system": "xfs"}],
+ "network": [{"interface": "eth0", "address": "192.0.2.10", "mac": "", "state": "up", "speed_mbps": 10000}],
+ "services": [{"name": "sshd", "port": 22, "listens_on": "0.0.0.0", "status": "Running", "user": "root", "unit": "sshd"}],
+ "java": [{"name": "sample-app", "xms_mb": 1024, "xmx_mb": 4096, "memory_used_mb": 2048, "user": "app", "ports": "8080", "pid": 1}]
+}

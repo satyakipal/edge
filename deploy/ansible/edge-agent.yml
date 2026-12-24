@@ -1,0 +1,72 @@
+# Installs or updates the Edge host script on many hosts.
+#   cd /opt/edge/deploy/ansible
+#   ansible-playbook -i your-inventory edge-agent.yml -e @/root/edge-agent-vars.yml
+# edge-agent-vars.yml holds:
+#   edge_agent_token: the value of agent.token in /etc/edge/config.yaml
+#   edge_server_ip: the address of the Edge server (optional; only it may then ask)
+# In the inventory, a host can also have edge_nat_ip.
+- name: Edge host script
+  hosts: "{{ edge_hosts | default('all') }}"
+  become: true
+  vars:
+    edge_agent_port: 9105
+    edge_server_ip: ""
+    edge_nat_ip: ""
+  tasks:
+    - name: Python 3 is installed
+      ansible.builtin.package:
+        name: python3
+        state: present
+
+    - name: User for the script
+      ansible.builtin.user:
+        name: edge-agent
+        system: true
+        create_home: false
+        shell: /sbin/nologin
+
+    - name: Folder
+      ansible.builtin.file:
+        path: /opt/edge-agent
+        state: directory
+        mode: "0755"
+
+    - name: Script
+      ansible.builtin.copy:
+        src: ../../agent/edge_agent.py
+        dest: /opt/edge-agent/edge_agent.py
+        mode: "0755"
+      notify: Restart the script
+
+    - name: Settings
+      ansible.builtin.copy:
+        dest: /etc/edge-agent.env
+        mode: "0600"
+        content: |
+          EDGE_AGENT_TOKEN={{ edge_agent_token }}
+          EDGE_AGENT_ALLOW={{ edge_server_ip }}
+          EDGE_AGENT_PORT={{ edge_agent_port }}
+          EDGE_AGENT_NAT_IP={{ edge_nat_ip }}
+      no_log: true
+      notify: Restart the script
+
+    - name: Service
+      ansible.builtin.copy:
+        src: ../../agent/edge-agent.service
+        dest: /etc/systemd/system/edge-agent.service
+        mode: "0644"
+      notify: Restart the script
+
+    - name: Running, and started at boot
+      ansible.builtin.systemd:
+        name: edge-agent
+        daemon_reload: true
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart the script
+      ansible.builtin.systemd:
+        name: edge-agent
+        daemon_reload: true
+        state: restarted

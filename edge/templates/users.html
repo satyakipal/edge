@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block content %}
+<form method="post" class="card formcard">{{ m.csrf() }}<h2>Add a user</h2><div class="form-grid">
+  <label class="ff ff-third"><span class="ff-label">Username</span><input class="input" name="username" value="{{ values.username }}" required autocomplete="off"></label>
+  <label class="ff ff-third"><span class="ff-label">Full name</span><input class="input" name="display_name" value="{{ values.display_name }}"></label>
+  <label class="ff ff-third"><span class="ff-label">Email</span><input class="input" type="email" name="email" value="{{ values.email }}"></label>
+  <label class="ff ff-third"><span class="ff-label">Role</span><select class="input select" name="role">{% for r in roles %}<option value="{{ r }}" {{ "selected" if values.role == r }}>{{ role_labels[r] }}</option>{% endfor %}</select></label>
+  <label class="ff ff-third"><span class="ff-label">Temporary password</span><input class="input" type="password" name="password" required minlength="10" autocomplete="new-password"></label></div>
+  <div class="saverow"><button class="btn btn-primary" type="submit">Add user</button></div></form>
+<div class="card table-card formcard"><div class="table-wrap"><table class="table vt"><thead><tr><th scope="col">User</th><th scope="col">Username</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign in</th><th scope="col">Actions</th></tr></thead><tbody>
+{% for u in users %}<tr><td>{{ u.display_name }}</td><td>{{ u.username }}</td><td>{{ u.email or "Not set" }}</td><td>{{ u.role_label }}</td><td><span class="chip {{ 'chip-c-green' if u.is_active else 'chip-c-grey' }}">{{ "Active" if u.is_active else "Disabled" }}</span></td><td class="tnum">{{ u.doc.last_login_at|when or "Never" }}</td><td><a class="btn btn-outline btn-sm" href="{{ url_for('admin.user', user_id=u.id) }}">Edit</a></td></tr>{% endfor %}
+</tbody></table></div></div>{% endblock %}

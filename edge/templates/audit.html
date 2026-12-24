@@ -1,0 +1,4 @@
+{% extends "layout.html" %}
+{% block content %}<div class="card table-card"><div class="table-wrap"><table class="table"><thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">On</th><th scope="col">Details</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="tnum">{{ r.at|when }}</td><td>{{ r.user }}</td><td>{{ r.action }}</td><td>{{ r.target }}</td><td>{{ r.detail }}</td></tr>{% else %}<tr><td colspan="5">Nothing recorded yet.</td></tr>{% endfor %}
+</tbody></table></div><div class="pager"><span class="pager-nav">{% if page > 1 %}<a class="btn btn-outline btn-sm" href="?page={{ page - 1 }}">← Newer</a>{% endif %}<span class="caption">Page {{ page }}</span>{% if more %}<a class="btn btn-outline btn-sm" href="?page={{ page + 1 }}">Older →</a>{% endif %}</span></div></div>{% endblock %}

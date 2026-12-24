@@ -1,0 +1,22 @@
+# Edge portal. Installed to /etc/systemd/system/edge.service by deploy/install.sh
+[Unit]
+Description=Edge server infrastructure portal
+After=network.target mongod.service
+
+[Service]
+Type=simple
+User=edge
+Group=edge
+WorkingDirectory=/opt/edge
+Environment=EDGE_CONFIG=/etc/edge/config.yaml
+Environment=EDGE_BIND=0.0.0.0:6002
+ExecStart=/opt/edge/.venv/bin/gunicorn -c deploy/gunicorn.conf.py wsgi:app
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

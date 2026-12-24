@@ -1,0 +1,45 @@
+{% extends "layout.html" %}
+{% block strip %}
+<div class="filter-strip"><form method="get" role="search">
+  <div class="search">{{ m.icon("search") }}<input class="input" type="search" name="q" value="{{ args.q }}" placeholder="Search host, IP or service" aria-label="Search"></div>
+  <select class="input select filter" name="type" aria-label="Server type" data-auto-submit>{{ m.options(types, args.type, "All server types") }}</select>
+  <select class="input select filter" name="env" aria-label="Environment" data-auto-submit>{{ m.options(envs, args.env, "All environments") }}</select>
+  <button class="btn btn-secondary" type="submit">Search</button>
+  {% if args.q or args.type or args.env %}<a class="btn btn-ghost" href="{{ url_for('servers.index') }}">Clear</a>{% endif %}
+  <span class="count tnum">Showing {{ rows|length }} of {{ result.total }}</span>
+  {% if is_super_admin %}<a class="btn btn-primary" href="{{ url_for('servers.choose') }}">Add server</a>{% endif %}
+</form></div>
+{% endblock %}
+{% block content %}
+<div class="card table-card">
+{% if rows %}
+  <div class="table-wrap"><table class="table lt ga"><thead><tr><th scope="col">Server</th><th scope="col">Address</th><th scope="col">Type</th>{% for g in groups %}<th scope="col">{{ g }}</th>{% endfor %}<th scope="col">Actions</th></tr></thead><tbody>
+  {% for s, cells in rows %}<tr>
+    <td><a class="link-btn host" href="{{ url_for('servers.view', server_id=s._id) }}">{{ s.host }}</a>
+      <span class="sub {{ 'warn' if s.last_error }}" {% if s.last_error %}title="{{ s.last_error }}"{% endif %}>{% if s.last_error %}Last read failed{% elif s.last_read_at %}{{ s.last_read_at|when("%d %b %H:%M", False) }}{% else %}Manual{% endif %}</span></td>
+    <td class="tnum">{{ s.ip }}{% if s.nat_ip %}<span class="sub">NAT {{ s.nat_ip }}</span>{% endif %}</td>
+    <td>{{ [s.server_type, s.sub_type]|select|join(", ") or "Not set" }}<span class="sub">{{ m.env_chip(s.environment) }}</span></td>
+    {% for g in groups %}{% set lines = cells.get(g, []) %}<td class="tnum">
+      {% if lines %}<span class="main">{% if lines[0].hot %}<span class="chip chip-c-amber">{{ lines[0].text }}</span>{% else %}{{ lines[0].text }}{% endif %}</span>
+      {% if lines|length > 1 %}<span class="sub">{% for l in lines[1:] %}{% if l.label %}{{ l.label }} {% endif %}{% if l.hot %}<span class="chip chip-c-amber">{{ l.text }}</span>{% else %}{{ l.text }}{% endif %}{% if not loop.last %}{% if lines[0].label %}<br>{% else %} {% endif %}{% endif %}{% endfor %}</span>{% endif %}
+      {% endif %}</td>{% endfor %}
+    <td><div class="actions">
+      <a class="act" title="View" aria-label="View {{ s.host }}" href="{{ url_for('servers.view', server_id=s._id) }}">{{ m.icon("view") }}</a>
+      {% if can_edit %}<a class="act" title="Edit" aria-label="Edit {{ s.host }}" href="{{ url_for('servers.edit', server_id=s._id) }}">{{ m.icon("edit") }}</a>{% endif %}
+      <button type="button" class="act" title="Download" aria-label="Download {{ s.host }}" data-dialog="dlg-download" data-action="{{ url_for('servers.download', server_id=s._id) }}" data-host-name="{{ s.host }}">{{ m.icon("download") }}</button>
+      <button type="button" class="act" title="Email" aria-label="Email {{ s.host }}" data-dialog="dlg-email" data-action="{{ url_for('servers.email', server_id=s._id) }}" data-host-name="{{ s.host }}">{{ m.icon("mail") }}</button>
+    </div></td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="pager"><span class="caption muted tnum">{{ result.first }} to {{ result.last }} of {{ result.total }}. Amber means above 80%.</span>
+    <span class="pager-nav">{% if result.page > 1 %}<a class="btn btn-outline btn-sm" href="{{ url_for('servers.index', page=result.page-1, size=result.size, **args) }}">← Previous</a>{% endif %}
+      <span class="caption">Page {{ result.page }} of {{ result.pages }}</span>
+      {% if result.page < result.pages %}<a class="btn btn-outline btn-sm" href="{{ url_for('servers.index', page=result.page+1, size=result.size, **args) }}">Next →</a>{% endif %}</span>
+    <form method="get">{% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<label class="caption" for="size">Rows</label><select class="input select" id="size" name="size" data-auto-submit>{% for n in sizes %}<option {{ 'selected' if n == result.size }}>{{ n }}</option>{% endfor %}</select></form></div>
+{% elif any_server %}
+  <div class="empty"><h2>No servers match</h2><p class="muted">Change the search or the filters.</p><a class="btn btn-secondary" href="{{ url_for('servers.index') }}">Show all servers</a></div>
+{% else %}
+  <div class="empty"><h2>No servers yet</h2>{% if is_super_admin %}<p class="muted">Install the host script on a server, then add it here through its URL.</p><a class="btn btn-primary" href="{{ url_for('servers.choose') }}">Add the first server</a>{% else %}<p class="muted">A Super Admin adds the servers.</p>{% endif %}</div>
+{% endif %}
+</div>
+{{ m.share_dialogs(mail_on, "list") }}
+{% endblock %}

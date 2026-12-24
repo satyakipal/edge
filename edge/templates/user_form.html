@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block back %}<a class="back-btn" href="{{ url_for('admin.users') }}">{{ m.icon("back") }}<span>Back</span></a>{% endblock %}
+{% block content %}<form method="post" class="card formcard">{{ m.csrf() }}<h2>{{ person.username }}</h2><div class="form-grid">
+  <label class="ff ff-third"><span class="ff-label">Full name</span><input class="input" name="display_name" value="{{ person.display_name }}"></label>
+  <label class="ff ff-third"><span class="ff-label">Email</span><input class="input" type="email" name="email" value="{{ person.email }}"></label>
+  <label class="ff ff-third"><span class="ff-label">Role</span><select class="input select" name="role">{% for r in roles %}<option value="{{ r }}" {{ "selected" if person.role == r }}>{{ role_labels[r] }}</option>{% endfor %}</select></label>
+  <label class="ff ff-third"><span class="ff-label">New temporary password</span><input class="input" type="password" name="password" minlength="10" autocomplete="new-password"><span class="caption">Leave empty to keep the current one.</span></label></div>
+  <p><label class="check"><input type="checkbox" name="active" value="1" {{ "checked" if person.is_active }}>Can sign in</label></p>
+  <div class="saverow"><button class="btn btn-primary" type="submit">Save user</button></div></form>{% endblock %}

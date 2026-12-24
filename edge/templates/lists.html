@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+{% block content %}<div class="lists">
+<div class="card lcol"><h2>Lists</h2>{% for l in every %}<a class="lbtn {{ 'active' if l._id == current._id }}" href="{{ url_for('admin.lists', list_id=l._id) }}"><span>{{ l.name }}</span><span class="caption tnum">{{ l["values"]|length }}</span></a>{% endfor %}
+  <form method="post" class="addline">{{ m.csrf() }}<input type="hidden" name="do" value="new_list"><input class="input" name="name" placeholder="New list name" aria-label="New list name" required maxlength="80"><button class="btn btn-secondary" type="submit">Add list</button></form></div>
+<div class="card vcol"><div class="form-head"><div class="form-title"><h1>{{ current.name }}</h1><span class="caption">Always shown A to Z</span></div></div>
+  {% if is_sub %}<form method="get" class="parent"><label><span class="ff-label">For server type</span><select class="input select" name="parent" data-auto-submit>{{ m.options(types, parent, none) }}</select></label></form>{% endif %}
+  <form method="post" class="addline">{{ m.csrf() }}<input type="hidden" name="do" value="add"><input type="hidden" name="parent" value="{{ parent if is_sub }}"><input class="input" name="value" placeholder="New value" aria-label="New value" required maxlength="80"><button class="btn btn-primary" type="submit">Add value</button></form>
+  <table class="table vt"><thead><tr><th scope="col">Value</th><th scope="col">Used by</th><th scope="col">Actions</th></tr></thead><tbody>
+  {% for v, used in values %}<tr><td><span data-plain>{{ v.value }}</span><form method="post" class="rename" data-editing hidden>{{ m.csrf() }}<input type="hidden" name="do" value="rename"><input type="hidden" name="parent" value="{{ v.parent }}"><input type="hidden" name="value" value="{{ v.value }}"><input class="input" name="new" value="{{ v.value }}" aria-label="New name" required maxlength="80"><button class="btn btn-primary btn-sm" type="submit">Save name</button></form></td>
+    <td class="tnum">{{ used }} server{{ "" if used == 1 else "s" }}</td>
+    <td><div class="actions"><button type="button" class="btn btn-outline btn-sm" data-rename><span data-plain>Rename</span><span data-editing hidden>Cancel</span></button><form method="post">{{ m.csrf() }}<input type="hidden" name="do" value="remove"><input type="hidden" name="parent" value="{{ v.parent }}"><input type="hidden" name="value" value="{{ v.value }}"><button class="btn btn-outline btn-sm" type="submit" {{ "disabled" if used }}>Remove</button></form></div></td></tr>
+  {% else %}<tr><td colspan="3">No values yet.</td></tr>{% endfor %}</tbody></table>
+  <p class="caption">A value that servers use can be renamed but not removed.{% if not current.system %} To use this list, add a field of your own to a server template.{% endif %}</p></div>
+</div>{% endblock %}

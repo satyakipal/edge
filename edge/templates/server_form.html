@@ -1,0 +1,60 @@
+{% extends "layout.html" %}
+{% set viewing = mode == "view" %}{% set manual = server.source == "manual" %}
+{% macro mark(it) %}{% if it.edited %}<span class="caption">(edited, host says {{ it.host_text }})</span>{% endif %}{% endmacro %}
+{% macro core(key, label, locked) %}<label class="ff ff-third"><span class="ff-label">{{ label }} {% if locked and not viewing %}<span class="caption">(locked)</span>{% endif %}</span><input class="input tnum" {% if not locked %}name="{{ key }}" required{% endif %} value="{{ server[key] or request.form.get(key, '') }}" {{ "readonly" if viewing or locked }}></label>{% endmacro %}
+{% macro pick(key, label, values) %}<label class="ff ff-third"><span class="ff-label">{{ label }}</span>{% if viewing %}<input class="input" readonly value="{{ server[key] or 'Not set' }}">{% elif key == "sub_type" %}{{ m.sub_type(options.sub_types, server.sub_type) }}{% else %}<select class="input select" id="{{ key }}" name="{{ key }}">{{ m.options(values, server[key]) }}</select>{% endif %}</label>{% endmacro %}
+{% macro manual_row(lst, n, row) %}<tr><td class="ck"><input type="hidden" name="mr.{{ lst.field.id }}" value="{{ n }}"><button type="button" class="btn btn-outline btn-sm" data-remove-row {{ "disabled" if not is_super_admin }}>Remove</button></td>{% for c in lst.columns %}<td><input class="input tnum" name="r.{{ lst.field.id }}.{{ n }}.{{ c.id }}" aria-label="{{ c.label }}" value="{{ row.cells[loop.index0].raw if row }}"></td>{% endfor %}</tr>{% endmacro %}
+{% block back %}<a class="back-btn" href="{{ url_for('servers.choose') if mode == 'new' else url_for('servers.view', server_id=server._id) if mode == 'edit' else url_for('servers.index') }}">{{ m.icon("back") }}<span>Back</span></a>{% endblock %}
+{% block content %}
+{% if not viewing %}<form method="post" data-tabs data-busy="Saving…" id="server-form">{{ m.csrf() }}<input type="hidden" name="version" value="{{ version or server.version }}">{% endif %}
+<div class="card form-card">
+  <div class="form-head"><div class="form-title"><span class="badge-pill">{{ "New server" if mode == "new" else "Server" if can_edit else "View only" }}</span><h1>{{ server.host or "Add manually" }}</h1></div>
+    <div class="form-actions">{% if viewing %}
+      <button type="button" class="btn btn-outline" data-dialog="dlg-download" data-action="{{ url_for('servers.download', server_id=server._id) }}" data-host-name="{{ server.host }}">Download</button>
+      <button type="button" class="btn btn-outline" data-dialog="dlg-email" data-action="{{ url_for('servers.email', server_id=server._id) }}" data-host-name="{{ server.host }}">Email</button>
+      {% if can_edit %}{% if not manual %}<form method="post" action="{{ url_for('servers.read_now', server_id=server._id) }}" data-busy="Reading the host…">{{ m.csrf() }}<button class="btn btn-outline" type="submit">Read host now</button></form>{% endif %}
+      <a class="btn btn-primary" href="{{ url_for('servers.edit', server_id=server._id) }}">Edit server</a>{% endif %}
+    {% else %}{% if mode == "edit" %}<a class="btn btn-outline" href="{{ url_for('servers.view', server_id=server._id) }}">Cancel</a>{% endif %}<button class="btn btn-primary" type="submit">Save server</button>{% endif %}</div></div>
+  <p class="formnote muted">{% if viewing %}{% if manual %}Entered manually. Last changed {{ server.updated_at|when }} by {{ server.updated_by }}.{% else %}Last read {{ server.last_read_at|when }} from {{ server.url }}. Template: {{ server.template_name }}.{% endif %}
+    {% elif manual %}{{ "Host name and IP address are locked once saved." if mode == "new" else "Change anything except host name and IP address." }}
+    {% elif mode == "new" %}Read from the host just now. Change anything except host name and IP address, untick what Edge should ignore, then save.
+    {% elif is_super_admin %}Change anything except host name and IP address, and tick the rows Edge should keep.
+    {% else %}Change the values already here. Only a Super Admin can add or remove rows.{% endif %}</p>
+  {% if server.last_error %}<p class="ff-error" role="alert">The last reading failed: {{ server.last_error }}</p>{% endif %}
+  <div class="form-tabs" role="tablist">{% for tab in tabs %}<button type="button" role="tab" class="form-tab" data-tab="tab-{{ loop.index }}">{{ tab.name }}{% if tab.lists and not tab.groups %} ({{ tab.lists|map(attribute="kept")|map("length")|sum }}){% endif %}</button>{% endfor %}<button type="button" role="tab" class="form-tab" data-tab="tab-notes">Notes{% if mode != "new" %} ({{ notes|length }}){% endif %}</button></div>
+  {% for tab in tabs %}<div class="form-panel" data-panel id="tab-{{ loop.index }}" role="tabpanel">
+    {% if loop.first %}<div class="group"><h2>Server</h2><div class="form-grid">
+      {{ core("host", "Host name", locked.host) }}{{ core("ip", "IP address", locked.ip) }}
+      <label class="ff ff-third"><span class="ff-label">NAT IP</span><input class="input tnum" {% if not viewing %}name="nat_ip"{% else %}readonly{% endif %} value="{{ server.nat_ip or ('Not set' if viewing else '') }}"></label>
+      {{ pick("server_type", "Server type", options.server_type) }}{{ pick("sub_type", "Server sub type", []) }}{{ pick("environment", "Environment", options.environment) }}{{ pick("owner_team", "Owner team", options.owner_team) }}
+    </div></div>{% endif %}
+    {% for group, items in tab.groups %}<div class="group">{% if group != tab.name %}<h2>{{ group }}</h2>{% endif %}<div class="form-grid">
+      {% for it in items %}<label class="ff ff-third"><span class="ff-label">{{ it.field.label }}{% if it.field.unit and not viewing %} ({{ it.field.unit }}){% endif %} {{ mark(it) }}</span>
+        {% if viewing %}<input class="input tnum" readonly value="{{ it.text }}">
+        {% elif it.field.list %}<select class="input select" name="f.{{ it.field.id }}">{{ m.options(options.lists[it.field.list], it.raw) }}</select>
+        {% else %}<input class="input tnum" name="f.{{ it.field.id }}" value="{{ it.raw }}" maxlength="500">{% endif %}</label>{% endfor %}
+    </div></div>{% endfor %}
+    {% for lst in tab.lists %}{% set choosing = is_super_admin and not viewing and not manual %}{% set shown = lst.rows if choosing else lst.kept %}
+    <div class="group" {% if choosing and shown %}data-picker{% elif manual and not viewing %}data-rows{% endif %}>{% if tab.groups or tab.lists|length > 1 %}<h2>{{ lst.field.label }}</h2>{% endif %}
+      {% if not viewing and (choosing or manual) %}<input type="hidden" name="kp.{{ lst.field.id }}" value="1">{% endif %}
+      {% if choosing and shown %}<div class="picktools"><span class="tnum" data-count></span><button type="button" class="btn btn-outline btn-sm" data-all="1">Select all</button><button type="button" class="btn btn-outline btn-sm" data-all="0">Clear all</button></div>{% endif %}
+      {% if shown or (manual and not viewing) %}<div class="table-wrap"><table class="table edit"><thead><tr>{% if choosing %}<th scope="col">Keep</th>{% elif manual and not viewing %}<th scope="col"><span class="vh">Remove</span></th>{% endif %}{% for c in lst.columns %}<th scope="col">{{ c.label }}{% if c.unit and not viewing %} ({{ c.unit }}){% endif %}</th>{% endfor %}</tr></thead><tbody>
+        {% if manual and not viewing %}{% for r in shown %}{{ manual_row(lst, loop.index0, r) }}{% endfor %}
+        {% else %}{% for r in shown %}<tr class="{{ 'missing' if r.missing }}">{% if choosing %}<td class="ck"><input type="checkbox" name="k.{{ lst.field.id }}" value="{{ r.key }}" aria-label="Keep this row" data-keep {{ "checked" if r.keep }}></td>{% endif %}
+          {% for c in r.cells %}<td class="tnum">{% if viewing %}{% if c.hot %}<span class="chip chip-c-amber">{{ c.text }}</span>{% else %}{{ c.text }}{% endif %}{% else %}<input class="input tnum" name="r.{{ lst.field.id }}.{{ r.key }}.{{ c.column.id }}" aria-label="{{ c.column.label }}" value="{{ c.raw }}" maxlength="500">{% endif %}{{ mark(c) }}{% if loop.first and r.missing %}<span class="caption warn">Not found at the last reading</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}{% endif %}
+      </tbody></table></div>{% else %}<p class="muted">Nothing recorded here for this server.</p>{% endif %}
+      {% if manual and not viewing and is_super_admin %}<template>{{ manual_row(lst, "__N__", none) }}</template><button type="button" class="btn btn-secondary addrow" data-add-row>Add a row</button>{% endif %}
+    </div>{% endfor %}
+    {% if not tab.groups and not tab.lists and not loop.first %}<p class="muted">Nothing recorded here.</p>{% endif %}
+  </div>{% endfor %}
+  <div class="form-panel notes" data-panel id="tab-notes" role="tabpanel">
+    {% if mode == "new" %}<label class="ff"><span class="ff-label">First note (optional)</span><textarea class="input" name="note" rows="3" maxlength="4000">{{ request.form.get("note", "") }}</textarea></label>
+    {% else %}{% if can_edit and viewing %}<form method="post" action="{{ url_for('servers.add_note', server_id=server._id) }}" class="comment-new">{{ m.csrf() }}<label class="ff-label" for="note">New note</label><textarea class="input" id="note" name="note" rows="3" maxlength="4000" required placeholder="For example: patching planned for Sunday"></textarea><div><button class="btn btn-secondary" type="submit">Add note</button></div></form>{% elif not viewing %}<p class="muted">Save or cancel your changes to add a note.</p>{% endif %}
+    {% for n in notes %}<div class="comment"><div class="comment-head"><b>{{ n.by_name }}</b><span class="tnum">{{ n.at|when }}</span></div><div class="comment-body">{{ n.text }}</div></div>{% else %}<p class="muted">No notes yet.</p>{% endfor %}{% endif %}
+  </div>
+  <div class="form-foot"><button type="button" class="btn btn-outline" data-tab-step="-1">← Previous Tab</button><span class="muted" data-tab-text></span><button type="button" class="btn btn-outline" data-tab-step="1">Next Tab →</button></div>
+</div>
+{% if not viewing %}</form>{% else %}
+{% if is_super_admin %}<form method="post" class="saverow" action="{{ url_for('servers.delete', server_id=server._id) }}" data-confirm="Delete {{ server.host }} and its notes from Edge? This cannot be undone.">{{ m.csrf() }}<button class="btn btn-outline danger" type="submit">Delete server</button></form>{% endif %}
+{{ m.share_dialogs(mail_on, "view") }}{% endif %}
+{% endblock %}

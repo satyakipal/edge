@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}
+{% block body %}<main class="login"><div class="card">
+  <div class="brandline"><span class="brand-mark">{{ m.icon("mark") }}</span><span class="wordmark">{{ app_name|lower }}</span></div>
+  <h1>{{ page_title }}</h1><p class="muted">{{ message }}</p><a class="btn btn-primary" href="/">Go to servers</a>
+</div></main>{% endblock %}

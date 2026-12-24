@@ -1,0 +1,6 @@
+{% extends "layout.html" %}
+{% block back %}<a class="back-btn" href="{{ url_for('servers.index') }}">{{ m.icon("back") }}<span>Back</span></a>{% endblock %}
+{% block content %}<div class="pick">
+  <div class="card"><div class="card-emoji">🔗</div><h2>Add through URL</h2><p class="muted">Edge asks the script on the host for its details. You choose what to keep, then save.</p><a class="btn btn-primary" href="{{ url_for('servers.add', how='url') }}">Add through URL</a></div>
+  <div class="card"><div class="card-emoji">✍️</div><h2>Add manually</h2><p class="muted">Type the details yourself, for a host that Edge cannot reach.</p><a class="btn btn-secondary" href="{{ url_for('servers.add', how='manual') }}">Add manually</a></div>
+</div>{% endblock %}

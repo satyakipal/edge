@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block content %}
+<form method="post" class="card formcard" data-busy="Reading the address…">{{ m.csrf() }}
+  <h2>Create a template</h2><p class="muted">Give any address that answers with JSON. Edge lists every field it returns, and you choose which to keep.</p>
+  <div class="form-grid"><label class="ff ff-third"><span class="ff-label">Template name</span><input class="input" name="name" value="{{ values.name }}" required maxlength="80"></label>
+  <label class="ff ff-half"><span class="ff-label">Address to read</span><input class="input" name="url" value="{{ values.url }}" required placeholder="http://10.20.4.17:9105/edge"></label></div>
+  <div class="saverow"><button class="btn btn-primary" type="submit">Read the fields</button></div></form>
+<div class="card table-card formcard"><div class="table-wrap"><table class="table vt"><thead><tr><th scope="col">Template</th><th scope="col">Server type</th><th scope="col">Fields kept</th><th scope="col">In the list</th><th scope="col">Used by</th><th scope="col">Actions</th></tr></thead><tbody>
+{% for t, used, kept, shown in rows %}<tr><td><a class="link-btn host" href="{{ url_for('admin.template', template_id=t._id) }}">{{ t.name }}</a></td><td>{{ [t.server_type, t.sub_type]|select|join(", ") or "Any" }}</td><td class="tnum">{{ kept }} of {{ t.fields|length }}</td><td class="tnum">{{ shown }}</td><td class="tnum">{{ used }} server{{ "" if used == 1 else "s" }}</td>
+<td><div class="actions"><a class="btn btn-outline btn-sm" href="{{ url_for('admin.template', template_id=t._id) }}">Edit</a><form method="post" action="{{ url_for('admin.template_delete', template_id=t._id) }}" data-confirm="Delete the template {{ t.name }}?">{{ m.csrf() }}<button class="btn btn-outline btn-sm" type="submit" {{ "disabled" if used }}>Delete</button></form></div></td></tr>
+{% else %}<tr><td colspan="6">No templates yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

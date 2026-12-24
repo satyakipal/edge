@@ -1,0 +1,46 @@
+{% macro icon(name) %}{% set paths = {
+ "back": '<path d="M15 6l-6 6 6 6"/>', "chev": '<path d="M9 6l6 6-6 6"/>',
+ "search": '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+ "mark": '<path d="M4 7l8-4 8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4"/>',
+ "view": '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ "edit": '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
+ "download": '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/>',
+ "mail": '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'} %}<svg viewBox="0 0 24 24" fill="none" stroke-width="{{ 2 if name in ('back', 'mark') else 1.8 }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ paths[name]|safe }}</svg>{% endmacro %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro options(values, chosen, empty="Not set") %}{% if empty is not none %}<option value="">{{ empty }}</option>{% endif %}
+{% if chosen and chosen not in values %}<option value="{{ chosen }}" selected>{{ chosen }}</option>{% endif %}
+{% for v in values %}<option value="{{ v }}" {% if v == chosen %}selected{% endif %}>{{ v }}</option>{% endfor %}{% endmacro %}
+
+{% macro sub_type(all, chosen, for="server_type", id="sub_type", name="sub_type") %}<select class="input select" id="{{ id }}" name="{{ name }}" data-for="{{ for }}" data-value="{{ chosen }}" data-sub-types='{{ all|tojson }}'>
+<option value="">Not set</option>{% if chosen %}<option value="{{ chosen }}" selected>{{ chosen }}</option>{% endif %}</select>{% endmacro %}
+
+{% macro env_chip(env) %}{% if env %}<span class="chip {{ {'Production': 'chip-c-green', 'UAT': 'chip-c-blue'}.get(env, 'chip-c-grey') }}">{{ env }}</span>{% endif %}{% endmacro %}
+
+{% macro share_dialogs(mail_on, back) %}
+<dialog class="modal" id="dlg-download" aria-labelledby="dlg-download-title"><form class="mbody" method="get" data-download>
+  <h2 id="dlg-download-title">Download <span data-host></span></h2>
+  <div class="ff"><span class="ff-label">File type</span><div class="radio-group">
+    <label class="radio"><input type="radio" name="format" value="pdf" checked>PDF</label>
+    <label class="radio"><input type="radio" name="format" value="xlsx">Excel</label></div></div>
+  <label class="check"><input type="checkbox" name="notes" value="1">Include notes</label>
+  <div class="modal-actions"><button type="button" class="btn btn-outline" data-close>Cancel</button><button type="submit" class="btn btn-primary">Download</button></div>
+</form></dialog>
+<dialog class="modal" id="dlg-email" aria-labelledby="dlg-email-title"><form class="mbody" method="post" data-busy="Sending…">
+  {{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+  <h2 id="dlg-email-title">Email <span data-host></span></h2>
+  {% if mail_on %}
+  <label class="ff"><span class="ff-label">To</span><input class="input" name="to" required placeholder="name@company.com"><span class="caption">Separate several addresses with commas.</span></label>
+  <label class="ff"><span class="ff-label">Subject</span><input class="input" name="subject" maxlength="200"></label>
+  <div class="ff"><span class="ff-label">Attach as</span><div class="radio-group">
+    <label class="radio"><input type="radio" name="format" value="pdf" checked>PDF</label>
+    <label class="radio"><input type="radio" name="format" value="xlsx">Excel</label></div></div>
+  <label class="check"><input type="checkbox" name="notes" value="1">Include notes</label>
+  <div class="modal-actions"><button type="button" class="btn btn-outline" data-close>Cancel</button><button type="submit" class="btn btn-primary">Send email</button></div>
+  {% else %}
+  <p class="muted">Email is not set up yet. Fill in the mail section of the Edge configuration, then restart Edge.</p>
+  <div class="modal-actions"><button type="button" class="btn btn-outline" data-close>Close</button></div>
+  {% endif %}
+</form></dialog>
+{% endmacro %}

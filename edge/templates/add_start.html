@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block back %}<a class="back-btn" href="{{ url_for('servers.choose') }}">{{ m.icon("back") }}<span>Back</span></a>{% endblock %}
+{% block content %}
+{% if not templates %}<div class="card"><div class="empty"><h2>Create a template first</h2><p class="muted">A template says which fields Edge keeps for a server.</p><a class="btn btn-primary" href="{{ url_for('admin.templates') }}">Go to server templates</a></div></div>
+{% else %}<form method="post" class="card form-card" data-busy="{{ 'Reading the host…' if how == 'url' else 'Opening…' }}">{{ m.csrf() }}
+  <div class="form-head"><div class="form-title"><span class="badge-pill">New server</span><h1>{{ page_title }}</h1></div><div class="form-actions"><button class="btn btn-primary" type="submit">{{ "Fetch details" if how == "url" else "Continue" }}</button></div></div>
+  <div class="form-panel"><div class="form-grid">
+    {% if how == "url" %}<label class="ff ff-full"><span class="ff-label">Server URL</span><input class="input" name="url" value="{{ values.url }}" required autofocus placeholder="http://10.20.4.17:9105/edge"><span class="caption">The address of the host script. Edge calls it only when someone asks for a reading.</span></label>{% endif %}
+    <label class="ff ff-full"><span class="ff-label">Template</span><select class="input select" name="template" required data-template-pick>{% if templates|length > 1 %}<option value="">Choose a template</option>{% endif %}{% for t in templates %}<option value="{{ t._id }}" data-type="{{ t.server_type }}" data-sub="{{ t.sub_type }}" {% if values.template == t._id|string %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select><span class="caption">Decides which fields are kept and which show in the server list.</span></label>
+    {% set only = templates[0] if templates|length == 1 else {} %}
+    <label class="ff ff-half"><span class="ff-label">Server type</span><select class="input select" id="server_type" name="server_type" required>{{ m.options(options.server_type, values.server_type or only.server_type, "Choose a type") }}</select></label>
+    <label class="ff ff-half"><span class="ff-label">Server sub type</span>{{ m.sub_type(options.sub_types, values.sub_type or only.sub_type or "") }}</label>
+    <label class="ff ff-half"><span class="ff-label">Environment</span><select class="input select" name="environment">{{ m.options(options.environment, values.environment) }}</select></label>
+    <label class="ff ff-half"><span class="ff-label">Owner team</span><select class="input select" name="owner_team">{{ m.options(options.owner_team, values.owner_team) }}</select></label>
+  </div></div></form>{% endif %}{% endblock %}
