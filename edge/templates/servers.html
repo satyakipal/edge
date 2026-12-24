@@ -7,6 +7,7 @@
   <button class="btn btn-secondary" type="submit">Search</button>
   {% if args.q or args.type or args.env %}<a class="btn btn-ghost" href="{{ url_for('servers.index') }}">Clear</a>{% endif %}
   <span class="count tnum">Showing {{ rows|length }} of {{ result.total }}</span>
+  {% if rows %}<a class="btn btn-secondary" href="{{ url_for('servers.export', **args) }}">Export to Excel</a>{% endif %}
   {% if is_super_admin %}<a class="btn btn-secondary" href="{{ url_for('admin.columns') }}">Choose columns</a><a class="btn btn-primary" href="{{ url_for('servers.choose') }}">Add server</a>{% endif %}
 </form></div>
 {% endblock %}
@@ -15,8 +16,8 @@
 <div class="card table-card">
 {% if rows %}
   <div class="table-wrap"><table class="table lt ga"><thead><tr><th scope="col">Server</th>{% if show_address %}<th scope="col">Address</th>{% endif %}{% if show_type %}<th scope="col">Type</th>{% endif %}{% for g in groups %}<th scope="col">{{ g }}</th>{% endfor %}<th scope="col">Actions</th></tr></thead><tbody>
-  {% for s, cells in rows %}<tr>
-    <td><a class="link-btn host" href="{{ url_for('servers.view', server_id=s._id) }}">{{ s.host }}</a>
+  {% for s, cells in rows %}{% set name = s|label %}<tr>
+    <td><a class="link-btn host" href="{{ url_for('servers.view', server_id=s._id) }}" title="{{ s.host }}">{{ name }}</a>
       <span class="sub {{ 'warn' if s.last_error }}" {% if s.last_error %}title="{{ s.last_error }}"{% endif %}>{% if s.last_error %}Last read failed{% elif s.last_read_at %}{{ s.last_read_at|when("%d %b %H:%M", False) }}{% else %}Manual{% endif %}</span></td>
     {% if show_address %}<td class="ip">{% if core.ip %}{{ s.ip }}{% endif %}{% if core.nat_ip and s.nat_ip %}<span class="sub">NAT {{ s.nat_ip }}</span>{% endif %}</td>{% endif %}
     {% if show_type %}<td>{% if core.server_type or core.sub_type %}{{ [s.server_type if core.server_type, s.sub_type if core.sub_type]|select|join(", ") or "Not set" }}{% endif %}
@@ -27,10 +28,10 @@
       {% if lines|length > 1 %}<span class="sub">{% for l in lines[1:] %}{% if l.label %}{{ l.label }} {% endif %}{% if l.hot %}<span class="chip chip-c-amber">{{ l.text }}</span>{% else %}{{ l.text }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</span>{% endif %}
       {% endif %}</td>{% endfor %}
     <td><div class="actions">
-      <a class="act" title="View" aria-label="View {{ s.host }}" href="{{ url_for('servers.view', server_id=s._id) }}">{{ m.icon("view") }}</a>
-      {% if can_edit %}<a class="act" title="Edit" aria-label="Edit {{ s.host }}" href="{{ url_for('servers.edit', server_id=s._id) }}">{{ m.icon("edit") }}</a>{% endif %}
-      <button type="button" class="act" title="Download" aria-label="Download {{ s.host }}" data-dialog="dlg-download" data-action="{{ url_for('servers.download', server_id=s._id) }}" data-host-name="{{ s.host }}">{{ m.icon("download") }}</button>
-      <button type="button" class="act" title="Email" aria-label="Email {{ s.host }}" data-dialog="dlg-email" data-action="{{ url_for('servers.email', server_id=s._id) }}" data-host-name="{{ s.host }}">{{ m.icon("mail") }}</button>
+      <a class="act" title="View" aria-label="View {{ name }}" href="{{ url_for('servers.view', server_id=s._id) }}">{{ m.icon("view") }}</a>
+      {% if can_edit %}<a class="act" title="Edit" aria-label="Edit {{ name }}" href="{{ url_for('servers.edit', server_id=s._id) }}">{{ m.icon("edit") }}</a>{% endif %}
+      <button type="button" class="act" title="Download" aria-label="Download {{ name }}" data-dialog="dlg-download" data-action="{{ url_for('servers.download', server_id=s._id) }}" data-host-name="{{ name }}">{{ m.icon("download") }}</button>
+      <button type="button" class="act" title="Email" aria-label="Email {{ name }}" data-dialog="dlg-email" data-action="{{ url_for('servers.email', server_id=s._id) }}" data-host-name="{{ name }}">{{ m.icon("mail") }}</button>
     </div></td></tr>{% endfor %}
   </tbody></table></div>
   <div class="pager"><span class="caption muted tnum">{{ result.first }} to {{ result.last }} of {{ result.total }}. Amber means above 80%.</span>

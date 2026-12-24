@@ -10,7 +10,7 @@ from flask_login import LoginManager, current_user
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from pymongo.errors import DuplicateKeyError
 
-from . import timefmt, upgrade
+from . import documents, names, shape, timefmt, upgrade
 from .config import load_config
 from .db import get_db, init_db
 from .lists import Lists
@@ -18,7 +18,7 @@ from .rbac import ROLE_LABELS, can_edit, is_super_admin
 from .templates_store import Templates
 from .users import UserRepository, seed_bootstrap_admin
 
-__version__ = "0.4.1"
+__version__ = "0.5.0"
 
 login_manager = LoginManager()
 csrf = CSRFProtect()
@@ -42,12 +42,18 @@ def create_app(config_path: Optional[str] = None, overrides: Optional[Dict[str, 
         MAX_CONTENT_LENGTH=8 * 1024 * 1024, MAX_FORM_MEMORY_SIZE=8 * 1024 * 1024, WTF_CSRF_TIME_LIMIT=None)
 
     init_db(app)
+
+    @app.before_request  # before the CSRF check, because that already reads the form
+    def upload_limit():
+        if request.endpoint == "documents.upload":
+            request.max_content_length = (documents.MAX_MB + 1) * 1024 * 1024
+
     csrf.init_app(app)
     _init_login(app)
 
-    from .views import admin, auth, servers
+    from .views import admin, auth, documents as document_views, servers
 
-    for bp in (auth.bp, servers.bp, admin.bp):
+    for bp in (auth.bp, servers.bp, document_views.bp, admin.bp):
         app.register_blueprint(bp)
     _hooks(app)
     _errors(app)
@@ -115,9 +121,10 @@ def _hooks(app: Flask) -> None:
     def inject():
         return {"app_name": app.config["EDGE"]["app"]["name"], "app_version": __version__,
                 "can_edit": can_edit(current_user), "is_super_admin": is_super_admin(current_user),
-                "role_labels": ROLE_LABELS}
+                "role_labels": ROLE_LABELS, "max_mb": documents.MAX_MB, "heap_note": shape.HEAP_NOTE, "file_types": sorted(documents.KINDS),
+                "can_delete_document": lambda doc: documents.can_delete(current_user, doc)}
 
-    app.jinja_env.filters["when"] = timefmt.fmt
+    app.jinja_env.filters.update(when=timefmt.fmt, size=documents.size_text, label=names.label)
     app.jinja_env.globals["initials"] = lambda name: "".join(w[0] for w in (name or "?").split()[:2]).upper()
 
 
@@ -127,6 +134,6 @@ def _errors(app: Flask) -> None:
 
     app.register_error_handler(403, lambda e: page(403, "Access denied", "Your role does not allow this."))
     app.register_error_handler(404, lambda e: page(404, "Page not found", "This page does not exist, or was removed."))
-    app.register_error_handler(413, lambda e: page(413, "Too large", "That form is too large to save."))
+    app.register_error_handler(413, lambda e: page(413, "Too large", "That is too large to save. Files can be up to %d MB." % documents.MAX_MB))
     app.register_error_handler(CSRFError, lambda e: page(400, "Session expired", "Go back, refresh the page and try again."))
     app.register_error_handler(500, lambda e: page(500, "Something went wrong", "The error is in the Edge log."))

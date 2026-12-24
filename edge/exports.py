@@ -1,13 +1,16 @@
 """One server as a PDF or Excel file."""
 import io
-from typing import List
+import re
+from typing import Dict, List
 
 from openpyxl import Workbook
+from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from . import pdf, timefmt
+from . import pdf, shape, timefmt
 
+_NOT_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")  # Excel files cannot hold these
 TYPES = {"pdf": ("PDF", "application/pdf"),
          "xlsx": ("Excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
 
@@ -19,9 +22,13 @@ def core_rows(server: dict) -> List[tuple]:
             ("Last read", timefmt.fmt(server.get("last_read_at")) or "Entered manually")]
 
 
+def safe(text: str) -> str:
+    """Text for a file name."""
+    return "-".join("".join(c if c.isalnum() or c in "-_." else " " for c in text).split())[:80]
+
+
 def file_name(server: dict, kind: str) -> str:
-    safe = "".join(c if c.isalnum() or c in "-_." else "-" for c in server["host"])[:80] or "server"
-    return "edge-%s.%s" % (safe, kind)
+    return "edge-%s.%s" % (safe(server["host"]) or "server", kind)
 
 
 def build(kind: str, server: dict, tabs: List[dict], notes: List[dict]) -> bytes:
@@ -30,48 +37,89 @@ def build(kind: str, server: dict, tabs: List[dict], notes: List[dict]) -> bytes
     return _excel(server, tabs, notes)
 
 
-def _excel(server: dict, tabs: List[dict], notes: List[dict]) -> bytes:
-    book, used = Workbook(), set()
-    head, fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="0E2A47")
+class _Book:
+    """An Excel file. Text is never read as a formula, whatever it starts with."""
 
-    def sheet(title: str):
+    def __init__(self):
+        self.book, self.used = Workbook(), set()
+        self.head, self.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="0E2A47")
+
+    def sheet(self, title: str, rows: List[list], frozen: str = "A2") -> None:
+        """One sheet. The first row holds the headings."""
         name = "".join(c for c in title if c not in "[]:*?/\\")[:28].strip("'") or "Sheet"
         base, n = name, 2
-        while name.lower() in used:
+        while name.lower() in self.used:
             name, n = "%s %d" % (base[:25], n), n + 1
-        used.add(name.lower())
-        return book.active if len(used) == 1 else book.create_sheet(), name
-
-    def write(ws, rows, headers=0):
+        ws = self.book.create_sheet() if self.used else self.book.active
+        self.used.add(name.lower())
+        ws.title = name
         for r, row in enumerate(rows, 1):
             for c, value in enumerate(row, 1):
                 cell = ws.cell(r, c)
-                cell.value = value if isinstance(value, (int, float)) else str(value if value is not None else "")
+                cell.value = value if isinstance(value, (int, float)) else _NOT_XML.sub("", str(value if value is not None else ""))[:32000]
                 if isinstance(cell.value, str):
-                    cell.data_type = "s"  # text that starts with = must never run as a formula
-                if r <= headers:
-                    cell.font, cell.fill = head, fill
-        for c in range(1, max(map(len, rows), default=0) + 1):
+                    cell.data_type = "s"
+                if r == 1:
+                    cell.font, cell.fill = self.head, self.fill
+                    if cell.value.startswith(shape.LABELS["memory_used_mb"]):
+                        cell.comment = Comment(shape.HEAP_NOTE, "Edge", height=110, width=300)
+        for c in range(1, len(rows[0]) + 1):
             longest = max(len(str(row[c - 1])) for row in rows if len(row) >= c)
             ws.column_dimensions[get_column_letter(c)].width = min(60, max(12, longest + 2))
-        if headers:
-            ws.freeze_panes = "A2"
+        ws.freeze_panes = frozen
 
+    def done(self) -> bytes:
+        out = io.BytesIO()
+        self.book.save(out)
+        return out.getvalue()
+
+
+def _titled(label: str, unit: str) -> str:
+    return "%s (%s)" % (label, unit) if unit else label
+
+
+def _excel(server: dict, tabs: List[dict], notes: List[dict]) -> bytes:
+    book = _Book()
     for i, tab in enumerate(tabs):
         rows = [("Field", "Value")] + (core_rows(server) if i == 0 else [])
         for group, items in tab["groups"]:
             rows += [("%s: %s" % (group, it["field"]["label"]) if group != tab["name"] else it["field"]["label"],
                       it["text"]) for it in items]
         if len(rows) > 1:
-            ws, ws.title = sheet(tab["name"])
-            write(ws, rows, 1)
+            book.sheet(tab["name"], rows)
         for lst in tab["lists"]:
-            ws, ws.title = sheet(lst["field"]["label"])
-            titles = [c["label"] + (" (%s)" % c["unit"] if c["unit"] else "") for c in lst["columns"]]
-            write(ws, [titles] + [[c["value"] for c in r["cells"]] for r in lst["kept"]], 1)
+            book.sheet(lst["field"]["label"], [[_titled(c["label"], c["unit"]) for c in lst["columns"]]]
+                       + [[c["value"] for c in r["cells"]] for r in lst["kept"]])
     if notes:
-        ws, ws.title = sheet("Notes")
-        write(ws, [("When", "Who", "Note")] + [(timefmt.fmt(n["at"]), n["by_name"], n["text"]) for n in notes], 1)
-    out = io.BytesIO()
-    book.save(out)
-    return out.getvalue()
+        book.sheet("Notes", [("When", "Who", "Note")] + [(timefmt.fmt(n["at"]), n["by_name"], n["text"]) for n in notes])
+    return book.done()
+
+
+def server_list(servers: List[tuple]) -> bytes:
+    """[(server, its tabs)] as one row for each server, then a sheet for each list, such as Services and ports."""
+    heads: Dict[tuple, str] = {}
+    lists: Dict[str, dict] = {}
+    rows = []
+    for server, tabs in servers:
+        values = {}
+        for tab in tabs:
+            for group, items in tab["groups"]:
+                for it in items:
+                    key = (group, it["field"]["label"], it["field"]["unit"])
+                    heads.setdefault(key, "%s: %s" % (group, _titled(key[1], key[2])))
+                    values[key] = it["value"]
+            for lst in tab["lists"]:
+                mine = lists.setdefault(lst["field"]["label"], {"heads": [], "rows": []})
+                titles = [_titled(c["label"], c["unit"]) for c in lst["columns"]]
+                mine["heads"] += [t for t in titles if t not in mine["heads"]]
+                mine["rows"] += [(server, dict(zip(titles, (c["value"] for c in r["cells"])))) for r in lst["kept"]]
+        rows.append((server, values))
+    book = _Book()
+    book.sheet("Servers", [["Server", "IP address", "NAT IP", "Server type", "Server sub type", "Environment", "Owner team", "Last read"]
+                           + list(heads.values())]
+               + [[s["host"], s["ip"], s["nat_ip"], s["server_type"], s["sub_type"], s["environment"], s["owner_team"],
+                   timefmt.fmt(s.get("last_read_at")) or "Entered manually"] + [values.get(k) for k in heads] for s, values in rows], "B2")
+    for title, lst in lists.items():
+        book.sheet(title, [["Server", "IP address", "Environment"] + lst["heads"]]
+                   + [[s["host"], s["ip"], s["environment"]] + [cells.get(h) for h in lst["heads"]] for s, cells in lst["rows"]], "B2")
+    return book.done()

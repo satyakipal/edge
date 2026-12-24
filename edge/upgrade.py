@@ -11,7 +11,8 @@ from typing import Dict, List
 from . import shape
 
 SERVICES, JAVA = shape.field_id(["services"]), shape.field_id(["java"])
-FORMAT = 2
+FORMAT = 3  # 2: one services list. 3: short names, text for the search at the top, and clearer memory headings
+OLD_LABELS = {"xms_mb": "Minimum (Xms)", "xmx_mb": "Maximum (Xmx)", "memory_used_mb": "Memory used"}
 OLD_SERVICE = {"name", "port", "listens_on", "status", "user", "unit"}
 OLD_JAVA = {"name", "xms_mb", "xmx_mb", "memory_used_mb", "user", "ports", "pid"}
 NAMES = [(r"^nginx$", "Nginx"), (r"^geth$", "Geth"), (r"^(node|nodejs)$", "Node.js"), (r"^(python[\d.]*|gunicorn|uwsgi)$", "Python")]
@@ -76,6 +77,14 @@ def template(doc: dict) -> dict:
     new.update(label=old["label"], tab=old["tab"], group=old["group"], keep=old["keep"] or java["keep"],
                table=old["table"] or java["table"])
     return dict(doc, fields=[new if f["id"] == SERVICES else f for f in doc["fields"] if f["id"] != JAVA])
+
+
+def _relabel(fields: List[dict]) -> List[dict]:
+    """New memory headings, except where a Super Admin typed their own."""
+    for c in (c for f in fields if f["id"] == SERVICES and f["kind"] == "list" for c in f["columns"]):
+        if c["label"] == OLD_LABELS.get(c["key"]):
+            c["label"] = shape.LABELS[c["key"]]
+    return fields
 
 
 def _old_keys(rows: List[dict], keys) -> Dict[str, dict]:
@@ -150,11 +159,11 @@ def run(db) -> None:
 
     for t in db.templates.find({"format": {"$ne": FORMAT}}):
         db.templates.update_one({"_id": t["_id"], "format": {"$ne": FORMAT}},
-                                {"$set": {"fields": template(t)["fields"], "format": FORMAT}})
+                                {"$set": {"fields": _relabel(template(t)["fields"]), "format": FORMAT}})
     templates = {t["_id"]: t for t in db.templates.find()}
     for s in db.servers.find({"format": {"$ne": FORMAT}}):
         if s["template_id"] in templates:
-            s = server(s)
+            s = server(s) if s.get("format", 0) < 2 else s
             Servers._finish(s, templates[s["template_id"]])
         s["format"] = FORMAT
         body = {k: v for k, v in s.items() if k != "_id"}

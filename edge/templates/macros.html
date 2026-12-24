@@ -43,3 +43,8 @@
   {% endif %}
 </form></dialog>
 {% endmacro %}
+
+{% macro documents(docs, back, with_server) %}<div class="table-wrap"><table class="table docs"><thead><tr><th scope="col">Document</th>{% if with_server %}<th scope="col">Server</th>{% endif %}<th scope="col">Type</th><th scope="col">Size</th><th scope="col">Added by</th><th scope="col">Added</th><th scope="col">Actions</th></tr></thead><tbody>
+{% for d in docs %}<tr><td><a class="link-btn host" href="{{ url_for('documents.download', document_id=d._id) }}">{{ d.name }}</a><span class="sub">{{ d.file_name }}</span></td>{% if with_server %}<td><a href="{{ url_for('servers.view', server_id=d.server._id) }}#tab-documents" title="{{ d.server.host }}">{{ d.server|label }}</a>{% if d.server.environment %}<span class="sub">{{ d.server.environment }}</span>{% endif %}</td>{% endif %}<td>{{ d.kind }}</td><td class="tnum">{{ d.size|size }}</td><td>{{ d.by_name }}</td><td class="tnum">{{ d.at|when }}</td>
+<td><div class="actions"><a class="btn btn-outline btn-sm" href="{{ url_for('documents.download', document_id=d._id) }}">Download</a>{% if can_delete_document(d) %}<form method="post" action="{{ url_for('documents.delete', document_id=d._id) }}" data-confirm="Delete {{ d.name }}? This cannot be undone.">{{ csrf() }}<input type="hidden" name="back" value="{{ back }}"><button class="btn btn-outline btn-sm danger" type="submit">Delete</button></form>{% endif %}</div></td></tr>{% endfor %}
+</tbody></table></div>{% endmacro %}

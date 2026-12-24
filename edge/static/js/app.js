@@ -37,6 +37,10 @@
       });
     }
 
+    /* Page Down and the arrow keys scroll the right pane without a click first */
+    var pane = document.querySelector(".workspace-body");
+    if (pane && !document.querySelector("[autofocus]")) { pane.focus({ preventScroll: true }); }
+
     /* Sizes in the Overview tab. Inline styles are blocked, so they arrive as data. */
     each("[data-h]", function (el) { el.style.height = el.dataset.h + "px"; });
     each("[data-w]", function (el) { el.style.width = el.dataset.w + "%"; });
@@ -118,6 +122,17 @@
     each("dialog [data-close]", function (b) { b.addEventListener("click", function () { b.closest("dialog").close(); }); });
     each("dialog form[data-download]", function (f) {
       f.addEventListener("submit", function () { setTimeout(function () { f.closest("dialog").close(); }, 300); });
+    });
+
+    /* A file that is too large is refused before it is sent */
+    each("[data-max-mb]", function (input) {
+      input.addEventListener("change", function () {
+        var file = input.files[0], large = file && file.size > Number(input.dataset.maxMb) * 1048576;
+        input.setCustomValidity(large ? "This file is too large. Files can be up to " + input.dataset.maxMb + " MB." : "");
+        input.reportValidity();
+        var name = input.form.querySelector("[name=name]");
+        if (file && name && !name.value) { name.value = file.name.replace(/\.[^.]+$/, ""); }
+      });
     });
 
     /* Asking twice, waiting, and choosing without a button */

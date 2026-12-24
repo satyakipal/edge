@@ -66,14 +66,18 @@ Look after it with `systemctl status edge-agent` and `journalctl -u edge-agent`.
 
 | Role | Can do |
 |---|---|
-| Viewer | See the list and each server, download and email the details |
-| Editor | Also change values, add notes and ask a host for a new reading |
-| Super Admin | Also add and delete servers, choose which rows to keep, and manage templates, list columns, dropdown lists and users |
+| Viewer | See the list, each server and its documents, download, export and email |
+| Editor | Also change values, add notes, upload documents, delete their own uploads, and ask a host for a new reading |
+| Super Admin | Also add and delete servers, delete any document, choose which rows to keep, and manage templates, list columns, dropdown lists and users |
 
 - **Overview** is the first tab of a server: CPU, memory by service, disks and ports, drawn from its latest reading.
 - **Services and ports** holds Java, Python, Node.js, Nginx and Geth services, with minimum and maximum memory for Java. New ones that a later reading finds are added by themselves; ones that a Super Admin unticked stay out.
 - **All services** lists everything that runs on the host. Only a Super Admin sees it, and ticks what else belongs in Services and ports. It needs host script 1.4; older scripts still work, but show less.
 - **Download** makes a PDF report or an Excel file with everything on the server's page, except All services.
+- **Server names** show up to the first dot. Point at a name for the full one, which the search also finds. Servers that share a short name show their IP address behind it.
+- **Export to Excel** on the list holds every server that the search and filters let through: one row each, and a sheet each for disks, services and other lists.
+- **Documents** is a tab of each server, and **Artifacts** lists the documents of all servers. Files can be up to 25 MB. They are kept in the `edge` database, so back that up; updates do not touch them.
+- **Search everything**, at the top, looks in servers, services, ports, details, documents and notes. Only a Super Admin also finds what is in All services, templates and users.
 - **Templates** decide which fields Edge keeps, their label and tab, and which show in the server list. Make one from any address that answers with JSON. "Standard Linux server" matches the host script.
 - **List columns** decides what the server list shows, for everyone. Open it with "Choose columns" on the list.
 - **Add server through URL:** enter `http://HOST:9105/edge`, choose the template, check the tabs, untick rows to ignore, and save.

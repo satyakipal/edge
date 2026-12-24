@@ -24,11 +24,12 @@ HOT = 80  # percent; above this the list shows amber
 LABELS = {
     "os": "Operating system", "cores": "Total CPU (cores)", "model": "CPU model", "load_1m": "Load, 1 minute",
     "load_5m": "Load, 5 minutes", "load_15m": "Load, 15 minutes", "uptime_days": "Running for",
-    "xms_mb": "Minimum (Xms)", "xmx_mb": "Maximum (Xmx)", "memory_used_mb": "Memory used", "mac": "MAC address",
+    "xms_mb": "Min heap", "xmx_mb": "Max heap", "memory_used_mb": "Total memory used", "mac": "MAC address",
     "mount": "Mounted at", "listens_on": "Listens on", "user": "Runs as", "pid": "Process id", "ip": "IP address",
     "nat_ip": "NAT IP", "hostname": "Host name", "swap_total_gb": "Total swap", "swap_used_gb": "Swap used",
     "total_gb": "Total memory", "used_gb": "Used", "available_gb": "Available", "size_gb": "Size",
 }
+HEAP_NOTE = "Total memory used is the whole process, not only the Java heap, so it can be above the max heap."
 TITLES = {"services": "Services and ports", "cpu": "CPU"}
 UNITS = [("_percent", "%"), ("_pct", "%"), ("_gb", "GB"), ("_mb", "MB"), ("_mbps", "Mbps"), ("_days", "days")]
 OFF = {("agent",)}                       # groups that start unticked
@@ -348,16 +349,16 @@ def by_key(row: dict) -> Dict[str, dict]:
 
 
 def heap_text(cells: Dict[str, dict]) -> str:
-    """'min 1 GB, max 4 GB' for a Java service, from the columns in `cells`."""
+    """'min heap 1 GB, max heap 4 GB' for a Java service, from the columns in `cells`."""
     parts = []
-    for word, key in (("min", "xms_mb"), ("max", "xmx_mb")):
+    for word, key in (("min heap", "xms_mb"), ("max heap", "xmx_mb")):
         if key in cells and cells[key]["text"]:
             parts.append("%s %s" % (word, "not set" if cells[key]["value"] in (None, "") else cells[key]["text"]))
     return ", ".join(parts)
 
 
 def _row_line(row: dict) -> dict:
-    """One row of a list, as a line in the server list: 'orders 8080, 8443' above 'Java, min 1 GB, max 4 GB'."""
+    """One row of a list, as a line in the server list: 'orders 8080, 8443' above 'Java, min heap 1 GB, max heap 4 GB'."""
     ticked = {k: c for k, c in by_key(row).items() if c["column"]["table"]}
     under = [ticked.pop("type")["text"]] if "type" in ticked and ticked["type"]["value"] else []
     under.append(heap_text({k: ticked.pop(k) for k in ("xms_mb", "xmx_mb") if k in ticked}))

@@ -7,11 +7,12 @@
   {% if ov.memory %}<p class="ov-big"><span class="{{ 'warn-ink' if ov.memory.hot }}">{{ ov.memory.percent }}%</span> <small>{{ ov.memory.used }} of {{ ov.memory.total }} in use</small></p>
   <div class="ov-bar" aria-hidden="true">{% for p in ov.memory.parts %}<i class="{{ p.css }}" data-grow="{{ p.width }}" title="{{ p.name }}, {{ p.text }}"></i>{% endfor %}</div>
   <p class="ov-key">{% for name, css in ov.types %}<span><i class="{{ css }}"></i>{{ name }}</span>{% endfor %}{% if ov.memory.rest %}<span><i class="t-rest"></i>Everything else</span>{% endif %}<span><i class="t-free"></i>Free</span></p>{% endif %}
-  <div class="ov-scroll"><table class="ov-table"><thead><tr><th scope="col">Service</th><th scope="col">Type</th><th scope="col">Ports</th><th scope="col" class="n">Minimum</th><th scope="col" class="n">Maximum</th><th scope="col" class="n">Memory used</th><th class="b"><span class="vh">Compared</span></th></tr></thead><tbody>
+  <div class="ov-scroll"><table class="ov-table"><thead><tr><th scope="col">Service</th><th scope="col">Type</th><th scope="col">Ports</th><th scope="col" class="n">Min heap</th><th scope="col" class="n">Max heap</th><th scope="col" class="n">Total memory used</th><th class="b"><span class="vh">Compared</span></th></tr></thead><tbody>
     {% for s in ov.services %}<tr><th scope="row">{{ s.name }}</th><td class="t"><i class="dot {{ s.css }}"></i>{{ s.type }}</td><td class="tnum">{{ s.ports or "no port" }}</td><td class="n">{{ s.min }}</td><td class="n">{{ s.max }}</td><td class="n used">{{ s.text }}</td><td class="b"><span><i class="{{ s.css }}" data-w="{{ s.share }}"></i></span></td></tr>
     {% else %}<tr><td colspan="7">No service is kept for this server.</td></tr>{% endfor %}
     {% if ov.memory %}{% if ov.memory.rest %}<tr class="sum"><th scope="row"><i class="dot t-rest"></i>Everything else</th><td colspan="4">system and services not kept</td><td class="n used">{{ ov.memory.rest }}</td><td class="b"></td></tr>{% endif %}
     <tr class="sum"><th scope="row"><i class="dot t-free"></i>Free</th><td colspan="4"></td><td class="n used">{{ ov.memory.free }}</td><td class="b"></td></tr>{% endif %}
   </tbody></table></div>
-  {% if ov.memory and ov.memory.java_max %}<p class="ov-foot">The Java services with a maximum use {{ ov.memory.java_now }} now, and their maximums add up to {{ ov.memory.java_max }}.</p>{% endif %}</section>
+  {% if ov.memory and ov.memory.java_max %}<p class="ov-foot">The Java services with a max heap use {{ ov.memory.java_now }} in total now, and their max heaps add up to {{ ov.memory.java_max }}.</p>{% endif %}
+  {% if ov.types and ov.types[0][0] == "Java" %}<p class="ov-foot">{{ heap_note }}</p>{% endif %}</section>
 </div>{% endmacro %}

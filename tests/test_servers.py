@@ -282,8 +282,8 @@ def test_list_shows_every_kept_service_with_its_memory(admin, db, host):
     text = " ".join(cell(admin.get("/"), "Services and ports").split())
     for n in range(12):
         assert "svc-%d %d Python" % (n, 7000 + n) in text
-    assert "orders 8080, 8443 Java, min 256 MB, max 1 GB" in text
-    assert "batch Java, min not set, max 512 MB" in text and text.endswith("nginx 80, 443 Nginx |")
+    assert "orders 8080, 8443 Java, min heap 256 MB, max heap 1 GB" in text
+    assert "batch Java, min heap not set, max heap 512 MB" in text and text.endswith("nginx 80, 443 Nginx |")
     assert "more" not in text
 
 
@@ -306,6 +306,7 @@ def test_overview(admin, viewer, db, host):
     assert "orders Java 8080 1 GB 4 GB 3 GB" in words and "shop.py Python 8200 512 MB" in words
     assert "Everything else system and services not kept 12.5 GB" in words and "gone.js" not in words
     assert "12.5% about 1 of 8 cores busy" in words and "/ 91%" in words
+    assert "not only the Java heap" in words
     assert "style=" not in part  # the content security policy would block it
 
 
@@ -376,7 +377,7 @@ def test_servers_saved_by_0_2_are_converted(app, admin, viewer, db, host):
     assert kept(db) == ["nginx", "orders"]  # billing and geth were unticked, sshd is a system service
     assert "sshd" in admin.get(url)  # in All services
     page = viewer.get(url)
-    assert "Services and ports (2)" in page and "Java services (" not in page and "sshd" not in page
+    assert "Total memory used" in page and "Minimum (Xms)" not in page and "Services and ports (2)" in page and "Java services (" not in page and "sshd" not in page
     assert "3 GB" in page and "edited, host says 1 GB" in page  # the edited maximum
     text = cell(admin.get("/"), "What runs here")
     assert "443, 80" in text and "sshd" not in text and "orders" in text

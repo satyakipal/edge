@@ -5,8 +5,9 @@ import json
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for)
 from flask_login import current_user, login_required
 
-from .. import audit, exports, mailer, overview, shape, upgrade
+from .. import audit, exports, mailer, names, overview, shape, timefmt, upgrade
 from ..db import get_db, oid, utcnow
+from ..documents import Documents
 from ..fetch import FetchError, fetch_json
 from ..list_columns import core_shown
 from ..lists import ENV, OWNER, TYPE, Lists
@@ -45,11 +46,13 @@ def _notes(doc: dict) -> list:
 
 def _form(doc, template, mode, **extra):
     tabs = shape.display(doc, template)
-    return render_template("server_form.html", active="add" if mode == "new" else "list", server=doc, mode=mode,
+    shown = dict(doc, host=names.label(doc), full_host=doc["host"]) if extra["locked"]["host"] else doc
+    return render_template("server_form.html", active="add" if mode == "new" else "list", server=shown, mode=mode,
                            tabs=tabs, every=shape.all_services(doc, template)
                            if mode == "view" and is_super_admin(current_user) else None, ov=overview.build(tabs) if mode == "view" else None, options=_options(template),
-                           notes=_notes(doc) if doc.get("_id") else [], mail_on=mailer.enabled(current_app.config["EDGE"]),
-                           page_title=doc["host"] or "Add manually", **extra)
+                           notes=_notes(doc) if doc.get("_id") else [], docs=Documents(get_db()).of(doc) if mode == "view" else [],
+                           mail_on=mailer.enabled(current_app.config["EDGE"]),
+                           page_title=shown["host"] or "Add manually", **extra)
 
 
 # ---- list ----
@@ -69,6 +72,19 @@ def index():
                            groups=shape.table_groups(used), types=Lists(db).values(TYPE), envs=Lists(db).values(ENV),
                            core=core_shown(db), sizes=SIZES, any_server=bool(db.servers.estimated_document_count()),
                            mail_on=mailer.enabled(current_app.config["EDGE"]))
+
+
+@bp.route("/servers.xlsx")
+@login_required
+def export():
+    """The servers of the list, with its filters, as an Excel file."""
+    args = [request.args.get(k, "") for k in ("q", "type", "env")]
+    templates = {t["_id"]: t for t in Templates(get_db()).all()}
+    rows = [(dict(s, host=names.label(s)), shape.display(s, templates[s["template_id"]]))
+            for s in Servers(get_db()).matching(*args) if s["template_id"] in templates]
+    name = "edge-servers%s-%s.xlsx" % ("-" + exports.safe(args[2]) if args[2] else "", timefmt.now_local().strftime("%Y-%m-%d"))
+    audit.record("Server list exported", "%d servers" % len(rows), ", ".join(filter(None, args)))
+    return send_file(io.BytesIO(exports.server_list(rows)), mimetype=exports.TYPES["xlsx"][1], as_attachment=True, download_name=name)
 
 
 # ---- add ----
@@ -138,8 +154,8 @@ def check(draft_id):
         if note:
             _add_note(doc, note)
         db.readings.delete_one({"_id": draft["_id"]})
-        audit.record("Server added", doc["host"], "%s, %s" % (doc["ip"], "through URL" if data is not None else "manually"))
-        flash("%s saved" % doc["host"], "success")
+        audit.record("Server added", names.label(doc), "%s, %s" % (doc["ip"], "through URL" if data is not None else "manually"))
+        flash("%s saved" % names.label(doc), "success")
         return redirect(url_for("servers.index"))
     return _form(doc, template, "new", locked={"host": bool(doc["host"]), "ip": bool(doc["ip"])})
 
@@ -164,8 +180,8 @@ def edit(server_id):
             flash(str(exc), "error")
             return _form(doc, template, "edit", locked={"host": True, "ip": True}, version=request.form.get("version"))
         if changed:
-            audit.record("Server changed", doc["host"], ", ".join(changed))
-        flash("%s saved" % doc["host"], "success")
+            audit.record("Server changed", names.label(doc), ", ".join(changed))
+        flash("%s saved" % names.label(doc), "success")
         return redirect(url_for("servers.view", server_id=doc["_id"]))
     return _form(doc, template, "edit", locked={"host": True, "ip": True})
 
@@ -179,7 +195,7 @@ def read_now(server_id):
     servers = Servers(get_db())
     try:
         servers.reread(doc, template, fetch_json(doc["url"], current_app.config["EDGE"]), current_user.username)
-        audit.record("Host read", doc["host"])
+        audit.record("Host read", names.label(doc))
         flash("New reading received. Edited values were kept.", "success")
     except (FetchError, ServerError) as exc:
         servers.read_failed(doc, str(exc))
@@ -193,7 +209,7 @@ def services(server_id):
     doc, template = _server(server_id)
     try:
         if Servers(get_db()).choose_services(doc, template, request.form, current_user.username):
-            audit.record("Services chosen", doc["host"])
+            audit.record("Services chosen", names.label(doc))
         flash("Services and ports updated", "success")
     except ServerError as exc:
         flash(str(exc), "error")
@@ -204,16 +220,17 @@ def services(server_id):
 @role_required(SUPER_ADMIN)
 def delete(server_id):
     doc = Servers(get_db()).get(server_id) or abort(404)
+    name = names.label(doc)
     Servers(get_db()).remove(doc)
-    audit.record("Server deleted", doc["host"], doc["ip"])
-    flash("%s deleted" % doc["host"], "success")
+    audit.record("Server deleted", name, doc["ip"])
+    flash("%s deleted" % name, "success")
     return redirect(url_for("servers.index"))
 
 
 def _add_note(doc: dict, text: str) -> None:
     get_db().notes.insert_one({"server_id": doc["_id"], "text": text[:MAX_NOTE], "at": utcnow(),
                                "by": current_user.username, "by_name": current_user.display_name})
-    audit.record("Note added", doc["host"])
+    audit.record("Note added", names.label(doc))
 
 
 @bp.route("/servers/<server_id>/notes", methods=["POST"])
@@ -235,6 +252,7 @@ def _file(doc: dict, template: dict, source) -> tuple:
     if kind not in exports.TYPES:
         abort(400)
     notes = _notes(doc) if source.get("notes") else []
+    doc = dict(doc, host=names.label(doc))
     return exports.file_name(doc, kind), exports.TYPES[kind][1], exports.build(kind, doc, shape.display(doc, template), notes)
 
 
@@ -243,7 +261,7 @@ def _file(doc: dict, template: dict, source) -> tuple:
 def download(server_id):
     doc, template = _server(server_id)
     name, mime, data = _file(doc, template, request.args)
-    audit.record("Details downloaded", doc["host"], name)
+    audit.record("Details downloaded", names.label(doc), name)
     return send_file(io.BytesIO(data), mimetype=mime, as_attachment=True, download_name=name)
 
 
@@ -255,12 +273,12 @@ def email(server_id):
     try:
         to = mailer.recipients(cfg, request.form.get("to", ""))
         name, mime, data = _file(doc, template, request.form)
-        subject = request.form.get("subject", "").strip() or "Server details: %s" % doc["host"]
+        subject = request.form.get("subject", "").strip() or "Server details: %s" % names.label(doc)
         body = "%s sent you the details of %s (%s) from Edge. They are in the attached file.\n" % (
-            current_user.display_name, doc["host"], doc["ip"])
+            current_user.display_name, names.label(doc), doc["ip"])
         mailer.send(cfg, to, subject, body, current_user.email, name, mime, data)
-        audit.record("Details emailed", doc["host"], ", ".join(to))
-        flash("Details of %s sent to %s" % (doc["host"], ", ".join(to)), "success")
+        audit.record("Details emailed", names.label(doc), ", ".join(to))
+        flash("Details of %s sent to %s" % (names.label(doc), ", ".join(to)), "success")
     except mailer.MailError as exc:
         flash(str(exc), "error")
     return redirect(url_for("servers.view", server_id=doc["_id"]) if request.form.get("back") == "view"

@@ -6,7 +6,7 @@ from fpdf import FPDF
 from fpdf.fonts import FontFace
 from fpdf.pattern import LinearGradient
 
-from . import overview, timefmt
+from . import overview, shape, timefmt
 
 HERE = Path(__file__).parent
 NAVY, BLUE, MUTE, LINE, SOFT = (14, 42, 71), (32, 96, 208), (92, 107, 130), (221, 229, 241), (244, 248, 254)
@@ -201,14 +201,15 @@ class Report(FPDF):
                 self.box(left, at, max(0.3, size - 0.5), 8, TYPES[p["css"]], radius=0)
                 left += size
             at += 11
-        columns = [(x, 58, "L"), (x + 60, 18, "L"), (x + 79, 32, "L"), (x + 112, 17, "R"), (x + 131, 17, "R"), (x + 150, 22, "R")]
+        columns = [(x, 58, "L"), (x + 60, 18, "L"), (x + 79, 32, "L"), (x + 110, 17, "R"), (x + 128, 17, "R"), (x + 146, 26, "R")]
         self.ink(7.8, MUTE)
-        for (cx, cw, align), title in zip(columns, ("Service", "Type", "Ports", "Minimum", "Maximum", "Memory used")):
+        for (cx, cw, align), title in zip(columns, ("Service", "Type", "Ports", "Min heap", "Max heap", "Total memory used")):
             self.put(cx, at, title, cw, align)
         at += 5.2
         ends = [("Everything else", "system and services not kept", m["rest"])] if m and m["rest"] else []
         ends += [("Free", "", m["free"])] if m else []
-        room = int((BOTTOM - 3 - at - (6 if m and m["java_max"] else 0)) / line) - len(ends)
+        java = any(s["type"] == "Java" for s in services)
+        room = int((BOTTOM - 3 - at - (5 if m and m["java_max"] else 0) - (5 if java else 0)) / line) - len(ends)
         shown = services if len(services) <= room else services[:room - 1]
 
         def rule():
@@ -241,12 +242,16 @@ class Report(FPDF):
             self.box(x, at + 1.8, 2.4, 2.4, TYPES["t-free" if name == "Free" else "t-rest"], radius=0.6)
             self.put(x + 3.8, at + 1.2, name, 54)
             self.put(x + 60, at + 1.2, note, 80)
-            self.put(x + 150, at + 1.2, value, 22, "R")
+            self.put(x + 146, at + 1.2, value, 26, "R")
             at += line
         if m and m["java_max"]:
-            self.ink(7.8, MUTE)
-            self.put(x, at + 1.5, "The Java services with a maximum use %s now, and their maximums add up to %s."
+            self.ink(7.5, MUTE)
+            self.put(x, at + 1.5, "The Java services with a max heap use %s in total now, and their max heaps add up to %s."
                      % (m["java_now"], m["java_max"]), w)
+            at += 4.4
+        if java:
+            self.ink(7.5, MUTE)
+            self.put(x, at + 1.5, shape.HEAP_NOTE, w)
 
     @staticmethod
     def cpu_height(c: dict) -> float:
@@ -370,6 +375,12 @@ class Report(FPDF):
                                  FontFace(emphasis="BOLD", color=NAVY) if n == 0 else None)
             self.set_y(self.get_y() + 6)
 
+    def remark(self, text: str) -> None:
+        self.need(8)
+        self.ink(7.8, MUTE)
+        self.put(LEFT, self.get_y() - 3, text, WIDTH)
+        self.set_xy(LEFT, self.get_y() + 6)
+
     def note(self, note: dict) -> None:
         self.need(20)
         y = self.get_y()
@@ -410,6 +421,8 @@ def build(server: dict, core: List[tuple], tabs: List[dict], notes: List[dict]) 
             if tab["groups"] or len(tab["lists"]) > 1 or lst["field"]["label"] != tab["name"]:
                 report.small_title(lst["field"]["label"])
             report.rows(lst)
+            if shape.is_services(lst["field"]) and lst["kept"]:
+                report.remark(shape.HEAP_NOTE)
     if notes:
         report.section("Notes")
         for n in notes:

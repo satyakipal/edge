@@ -7,7 +7,8 @@ from urllib.parse import urlsplit
 
 from pymongo.errors import DuplicateKeyError
 
-from . import shape, upgrade
+from . import names, shape, upgrade
+from .documents import Documents
 from .db import oid, utcnow
 
 MAX_TEXT = 500
@@ -20,6 +21,10 @@ class ServerError(ValueError):
 
 def _text(value: Any, limit: int = MAX_TEXT) -> str:
     return " ".join(str(value or "").split())[:limit]
+
+
+def _join(words: List[str]) -> str:
+    return " ".join(" ".join(words).lower().split())[:60000]
 
 
 def _typed(text: str, like: Any) -> Any:
@@ -55,7 +60,8 @@ class Servers:
         return self.col.find_one({"_id": oid(server_id)})
 
     # ---- list ----
-    def find(self, q: str = "", server_type: str = "", environment: str = "", page: int = 1, size: int = 25) -> dict:
+    @staticmethod
+    def _query(q: str, server_type: str, environment: str) -> dict:
         query: Dict[str, Any] = {}
         if q.strip():
             query["search"] = {"$regex": re.escape(" ".join(q.lower().split()))}
@@ -63,6 +69,14 @@ class Servers:
             query["server_type"] = server_type
         if environment:
             query["environment"] = environment
+        return query
+
+    def matching(self, q: str = "", server_type: str = "", environment: str = "") -> List[dict]:
+        """Every server the filters let through, for the Excel file."""
+        return list(self.col.find(self._query(q, server_type, environment)).sort([("host_lower", 1), ("ip", 1)]))
+
+    def find(self, q: str = "", server_type: str = "", environment: str = "", page: int = 1, size: int = 25) -> dict:
+        query = self._query(q, server_type, environment)
         total = self.col.count_documents(query)
         pages = max(1, -(-total // size))
         page = min(max(1, page), pages)
@@ -120,8 +134,11 @@ class Servers:
                 words += [i["raw"] for i in items]
             for lst in tab["lists"]:
                 words += [" ".join(c["raw"] for c in r["cells"]) for r in lst["kept"]]
-        doc["search"] = " ".join(" ".join(words).lower().split())[:60000]
-        doc["host_lower"] = doc["host"].lower()
+        doc["search"] = _join(words)
+        every = shape.all_services(doc, template)
+        doc["search_all"] = _join(words + [" ".join(c["raw"] for c in r["cells"]) for r in (every["rows"] if every else [])
+                                           if not r["keep"]])
+        doc["host_lower"], doc["short_lower"] = doc["host"].lower(), names.short(doc["host"]).lower()
         if doc["source"] != "url":
             return
         data, old, seen = json.loads(doc["reading"]), json.loads(doc.get("seen") or "{}"), {}
@@ -291,7 +308,7 @@ class Servers:
         now = identity(template, data, doc["url"])
         if now["ip"] and now["ip"] != doc["ip"]:
             raise ServerError("That address now answers as %s (%s), not %s. Nothing was changed."
-                              % (now["host"] or "another host", now["ip"], doc["ip"]))
+                              % (names.short(now["host"]) or "another host", now["ip"], doc["ip"]))
         version = doc["version"]
         for f in template["fields"]:
             # Rows were never chosen for a list the template gained later: keep what is there now.
@@ -312,3 +329,4 @@ class Servers:
     def remove(self, doc: dict) -> None:
         self.col.delete_one({"_id": doc["_id"]})
         self.db.notes.delete_many({"server_id": doc["_id"]})
+        Documents(self.db).remove_all(doc)

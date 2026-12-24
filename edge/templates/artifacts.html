@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block strip %}<div class="filter-strip"><form method="get" role="search">
+  <div class="search">{{ m.icon("search") }}<input class="input" type="search" name="q" value="{{ q }}" placeholder="Search by document name or server" aria-label="Search documents"></div>
+  <button class="btn btn-secondary" type="submit">Search</button>{% if q %}<a class="btn btn-ghost" href="{{ url_for('documents.index') }}">Clear</a>{% endif %}
+</form></div>{% endblock %}
+{% block content %}<div class="card table-card">{% if docs %}
+  {{ m.documents(docs, "artifacts", True) }}
+  <div class="pager"><span class="pager-nav">{% if page > 1 %}<a class="btn btn-outline btn-sm" href="{{ url_for('documents.index', q=q, page=page-1) }}">← Previous</a>{% endif %}<span class="caption">Page {{ page }}</span>{% if more %}<a class="btn btn-outline btn-sm" href="{{ url_for('documents.index', q=q, page=page+1) }}">Next →</a>{% endif %}</span></div>
+{% elif q %}<div class="empty"><h2>No documents match</h2><p class="muted">Try part of the document's name, or the server's name or IP address.</p><a class="btn btn-secondary" href="{{ url_for('documents.index') }}">Show all documents</a></div>
+{% else %}<div class="empty"><h2>No documents yet</h2><p class="muted">{% if can_edit %}Open a server and add one in its Documents tab.{% else %}Editors add them in the Documents tab of a server.{% endif %}</p><a class="btn btn-secondary" href="{{ url_for('servers.index') }}">Go to servers</a></div>{% endif %}</div>{% endblock %}

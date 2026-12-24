@@ -2,7 +2,7 @@
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from .. import audit, list_columns, shape
+from .. import audit, list_columns, names, shape
 from ..db import get_db
 from ..fetch import FetchError, fetch_json
 from ..lists import SUB, TYPE, ListError, Lists
@@ -189,5 +189,8 @@ def user(user_id):
 def audit_trail():
     page = max(1, request.args.get("page", 1, type=int))
     rows = list(get_db().audit.find().sort("at", -1).skip((page - 1) * 50).limit(51))
+    known = {s["host"]: names.label(s) for s in get_db().servers.find({}, {"host": 1, "ip": 1})}
+    for r in rows:  # entries from before 0.5 hold full host names
+        r["target"] = known.get(r["target"], r["target"])
     return render_template("audit.html", active="audit", rows=rows[:50], page=page, more=len(rows) > 50,
                            page_title="Audit trail")

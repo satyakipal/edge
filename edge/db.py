@@ -46,6 +46,9 @@ def ensure_indexes(db: Database) -> None:
     db.servers.create_index([("server_type", ASCENDING), ("environment", ASCENDING)], name="type_env")
     db.readings.create_index([("at", ASCENDING)], expireAfterSeconds=7200, name="ttl")
     db.notes.create_index([("server_id", ASCENDING), ("at", DESCENDING)], name="server_notes")
+    db.servers.create_index([("short_lower", ASCENDING)], name="short_name")
+    db.documents.create_index([("server_id", ASCENDING), ("name_lower", ASCENDING)], unique=True, name="uniq_name")
+    db.documents.create_index([("at", DESCENDING)], name="at")
     db.audit.create_index([("at", DESCENDING)], name="at")
 
 
