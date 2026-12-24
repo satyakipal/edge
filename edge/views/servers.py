@@ -46,7 +46,8 @@ def _notes(doc: dict) -> list:
 def _form(doc, template, mode, **extra):
     tabs = shape.display(doc, template)
     return render_template("server_form.html", active="add" if mode == "new" else "list", server=doc, mode=mode,
-                           tabs=tabs, ov=overview.build(tabs) if mode == "view" else None, options=_options(template),
+                           tabs=tabs, every=shape.all_services(doc, template)
+                           if mode == "view" and is_super_admin(current_user) else None, ov=overview.build(tabs) if mode == "view" else None, options=_options(template),
                            notes=_notes(doc) if doc.get("_id") else [], mail_on=mailer.enabled(current_app.config["EDGE"]),
                            page_title=doc["host"] or "Add manually", **extra)
 
@@ -184,6 +185,19 @@ def read_now(server_id):
         servers.read_failed(doc, str(exc))
         flash(str(exc), "error")
     return redirect(url_for("servers.view", server_id=doc["_id"]))
+
+
+@bp.route("/servers/<server_id>/services", methods=["POST"])
+@role_required(SUPER_ADMIN)
+def services(server_id):
+    doc, template = _server(server_id)
+    try:
+        if Servers(get_db()).choose_services(doc, template, request.form, current_user.username):
+            audit.record("Services chosen", doc["host"])
+        flash("Services and ports updated", "success")
+    except ServerError as exc:
+        flash(str(exc), "error")
+    return redirect(url_for("servers.view", server_id=doc["_id"], _anchor="tab-all"))
 
 
 @bp.route("/servers/<server_id>/delete", methods=["POST"])

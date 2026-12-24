@@ -25,25 +25,28 @@ def is_old(data) -> bool:
 
 
 def reading(data):
-    """The reading in the new form. System services are left out."""
+    """The reading in the new form, with system services apart from the rest."""
     if not is_old(data):
         return data
     rows = [dict({k: r.get(k) for k in ("name", "ports", "xms_mb", "xmx_mb", "memory_used_mb", "user", "pid")},
                  type="Java", listens_on="") for r in data["java"]]
     java = {r["name"] for r in rows}
     found: Dict[tuple, dict] = {}
+    others: Dict[str, dict] = {}
     for r in data["services"]:
         name = str(r.get("name") or "")
         kind = next((k for pattern, k in NAMES if re.match(pattern, name)), "")
-        if not kind or name in java:
+        if name in java:
             continue
-        row = found.setdefault((name, kind), {"name": name, "type": kind, "ports": "", "xms_mb": None, "xmx_mb": None,
-                                              "memory_used_mb": None, "user": r.get("user"), "listens_on": "", "pid": None})
+        row = {"name": name, "type": kind or "Other", "ports": "", "xms_mb": None, "xmx_mb": None,
+               "memory_used_mb": None, "user": r.get("user"), "listens_on": "", "pid": None}
+        row = found.setdefault((name, kind), row) if kind else others.setdefault(name, row)
         if r.get("port"):
             row["ports"] = ", ".join(filter(None, (row["ports"], str(r["port"]))))
     out = {k: v for k, v in data.items() if k != "java"}
     out["from_old_script"] = True
     out["services"] = rows + list(found.values())
+    out[shape.OTHER] = list(others.values())
     return out
 
 

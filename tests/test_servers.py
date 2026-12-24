@@ -32,7 +32,7 @@ def test_add_through_url_shows_in_the_list(admin, added, host):
     assert host.seen[0]["Authorization"] == "Bearer sesame"
 
 
-def test_only_ticked_rows_are_kept_and_stay_kept(admin, db, host):
+def test_only_ticked_rows_are_kept_and_stay_kept(admin, viewer, db, host):
     page = start(admin, db, host.url)
     fields = fields_of(page.get_data(as_text=True))
     services = fid(db, "services")
@@ -40,14 +40,69 @@ def test_only_ticked_rows_are_kept_and_stay_kept(admin, db, host):
     fields = [(k, v) for k, v in fields if (k, v) != ("k." + services, sample_app)]
     admin.send(page.request.path, fields)
     server = db.servers.find_one()
-    view = admin.get("/servers/%s" % server["_id"])
+    view = viewer.get("/servers/%s" % server["_id"])
     assert "tomcat-orders" in view and "sample-app" not in view
 
     host.data["services"].append(service("newcomer", "Python", "99"))
     assert "New reading received" in admin.post("/servers/%s/read" % server["_id"]).get_data(as_text=True)
-    view = admin.get("/servers/%s" % server["_id"])
-    assert "newcomer" not in view and "sample-app" not in view
-    assert "newcomer" in admin.get("/servers/%s/edit" % server["_id"])  # a Super Admin can tick it
+    view = viewer.get("/servers/%s" % server["_id"])
+    assert "newcomer" in view and "sample-app" not in view  # new ones are kept by default, unticked ones stay out
+    host.data["services"] = host.data["services"][1:]
+    admin.post("/servers/%s/read" % server["_id"])
+    host.data["services"].append(service("sample-app", "Java"))  # it stopped for a while
+    admin.post("/servers/%s/read" % server["_id"])
+    assert "sample-app" not in viewer.get("/servers/%s" % server["_id"])
+    assert "sample-app" in admin.get("/servers/%s/edit" % server["_id"])  # a Super Admin can tick it
+
+
+def test_all_services(admin, editor, viewer, db, added, host):
+    url = "/servers/%s" % added["_id"]
+    host.data["other_services"] += [service("mongod", "Other", "27017"), service("crond", "Other")]
+    editor.post(url + "/read")
+    page = admin.get(url)
+    assert "All services (5)" in page and "crond" in page
+    for who in (editor, viewer):
+        text = who.get(url) + who.get("/")
+        assert "All services" not in text and "mongod" not in text and "crond" not in text
+        assert who.post(url + "/services", s="x", version="1").status_code == 403
+    assert "crond" not in editor.get(url + "/edit")
+
+    def ticks():
+        page = admin.get(url)
+        names = dict(re.findall(r'name="s" value="(\w+)" aria-label="Show (.+?) in Services', page))
+        version = re.search(r'name="version" value="(\d+)"', page).group(1)
+        return {n: k for k, n in names.items()}, version
+
+    keys, version = ticks()
+    fields = [("version", version)] + [("s", keys[n]) for n in ("tomcat-orders", "mongod")]
+    assert "Services and ports updated" in admin.send(url + "/services", fields).get_data(as_text=True)
+    assert "Someone else changed" in admin.send(url + "/services", fields[:2]).get_data(as_text=True)
+    assert "mongod 27017" in viewer.get("/?q=mongod") and "sample-app" not in viewer.get(url)
+
+    # It stays through new readings, also while it is stopped, and people can edit it like the others
+    services, mongod = fid(db, "services"), keys["mongod"]
+    port = "r.%s.%s.%s" % (services, mongod, shape.column_id("ports"))
+    editor.send(url + "/edit", change(fields_of(editor.get(url + "/edit")), port, "27099"))
+    editor.post(url + "/read")
+    assert "27099" in viewer.get(url) and "sample-app" not in viewer.get(url)
+    host.data["other_services"].pop(1)
+    editor.post(url + "/read")
+    assert "mongod" in viewer.get(url) and "Not found at the last reading" in viewer.get(url)
+    book = load_workbook(io.BytesIO(viewer.http.get(url + "/download?format=xlsx").data))
+    text = str([[c.value for c in row] for ws in book for row in ws])
+    assert "mongod" in text and "crond" not in text
+
+    # A Super Admin can take it out again, in either tab
+    fields = [(k, v) for k, v in fields_of(admin.get(url + "/edit")) if (k, v) != ("k." + services, mongod)]
+    admin.send(url + "/edit", fields)
+    assert "mongod" not in viewer.get(url)
+
+
+def test_all_services_of_an_older_host_script(admin, added, host):
+    del host.data["other_services"]
+    admin.post("/servers/%s/read" % added["_id"])
+    page = admin.get("/servers/%s" % added["_id"])
+    assert "All services (2)" in page and "older host script" in page
 
 
 def test_kept_service_that_stopped_is_still_shown(admin, added, host):
@@ -174,6 +229,21 @@ def test_downloads(viewer, db, added, editor, host):
     assert "Notes" not in load_workbook(io.BytesIO(viewer.http.get(url + "/download?format=xlsx").data)).sheetnames
 
 
+def test_pdf_with_odd_data(viewer, admin, db, added, editor, host):
+    url = "/servers/%s" % added["_id"]
+    host.data["host"]["os"] = "x" * 900
+    host.data["services"] += [service("name-%d \u0623\u062d" % i * 9, "Java", "80%02d" % i, used=i) for i in range(60)]
+    host.data["memory"]["used_gb"] = 0
+    editor.post(url + "/read")
+    editor.post(url + "/notes", note="line\n" * 700)
+    assert viewer.http.get(url + "/download?format=pdf&notes=1").data.startswith(b"%PDF")
+    manual = {"host": "typed", "ip": "10.0.0.9"}
+    page = start(admin, db, "", how="manual")
+    admin.send(page.request.path, [(k, manual.get(k, v)) for k, v in fields_of(page.get_data(as_text=True))])
+    typed = db.servers.find_one({"host": "typed"})
+    assert viewer.http.get("/servers/%s/download?format=pdf" % typed["_id"]).data.startswith(b"%PDF")
+
+
 def test_email(viewer, added, monkeypatch, app):
     url, sent = "/servers/%s/email" % added["_id"], []
     assert "not set up" in viewer.post(url, to="a@example.com").get_data(as_text=True)
@@ -276,10 +346,11 @@ def kept(db):
                   if r["key"] in server["keep"][field["id"]])
 
 
-def test_servers_saved_by_0_2_are_converted(app, admin, db, host):
+def test_servers_saved_by_0_2_are_converted(app, admin, viewer, db, host):
     url = saved_by_0_2(app, db)
     assert kept(db) == ["nginx", "orders"]  # billing and geth were unticked, sshd is a system service
-    page = admin.get(url)
+    assert "sshd" in admin.get(url)  # in All services
+    page = viewer.get(url)
     assert "Services and ports (2)" in page and "Java services (" not in page and "sshd" not in page
     assert "3 GB" in page and "edited, host says 1 GB" in page  # the edited maximum
     text = cell(admin.get("/"), "What runs here")
@@ -304,7 +375,7 @@ def test_servers_saved_by_0_2_are_converted(app, admin, db, host):
     assert kept(db) == ["jobs.py", "nginx", "orders", "report-api"]
     host.data["services"].append(service("later.py", "Python"))
     admin.post(url + "/read")
-    assert "later.py" not in kept(db)
+    assert kept(db) == ["jobs.py", "later.py", "nginx", "orders", "report-api"]
 
 
 def test_unticked_service_is_not_in_the_list(admin, db, host):

@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 GENERAL = "General info"
 GENERAL_GROUPS = {"host": "Host", "system": "Host", "os": "Host", "cpu": "CPU", "memory": "Memory", "mem": "Memory"}
 MAX_FIELDS, MAX_ROWS, MAX_DEPTH = 400, 500, 6
+OTHER = "other_services"   # what else runs on a host; only the All services tab shows it
 HOT = 80  # percent; above this the list shows amber
 
 LABELS = {
@@ -95,8 +96,8 @@ def discover(data: Dict[str, Any]) -> List[dict]:
 
     def walk(node, path):
         for key, value in node.items():
-            if not path and key == "from_old_script":
-                continue  # Edge's own mark, see upgrade.py
+            if not path and (key == "from_old_script" or key == OTHER and "agent" in data):
+                continue  # Edge's own mark, see upgrade.py, and the rest of the services
             here = path + [str(key)]
             if isinstance(value, dict) and len(here) < MAX_DEPTH:
                 walk(value, here)
@@ -186,6 +187,19 @@ def list_rows(field: dict, data: Any) -> List[dict]:
     return out
 
 
+def rows_of(field: dict, data: Any, kept: Optional[List[str]]) -> List[dict]:
+    """The rows of a list, and for services also what a Super Admin added from the All services tab."""
+    rows = list_rows(field, data)
+    if kept and is_services(field):
+        rows += [r for r in other_rows(field, data) if r["key"] in kept]
+    return rows
+
+
+def other_rows(field: dict, data: Any) -> List[dict]:
+    """Services that are not Java, Python, Node.js, Nginx or Geth."""
+    return list_rows(dict(field, path=[OTHER]), data)
+
+
 def number(value: Any) -> Optional[float]:
     if isinstance(value, bool) or value is None:
         return None
@@ -251,8 +265,8 @@ def display(server: dict, template: dict) -> List[dict]:
             source = [{"key": str(i), "cells": r} for i, r in enumerate((server.get("manual_rows") or {}).get(f["id"], []))]
             kept = None
         else:
-            source = list_rows(f, data)
             kept = keep.get(f["id"])
+            source = rows_of(f, data, kept)
             now = {r["key"] for r in source}
             for key in kept or []:
                 if key not in now:
@@ -278,6 +292,27 @@ def display(server: dict, template: dict) -> List[dict]:
 
 def is_services(field: dict) -> bool:
     return field["kind"] == "list" and field["path"] == ["services"] and any(c["key"] == "type" for c in field["columns"])
+
+
+def services_field(template: dict) -> Optional[dict]:
+    return next((f for f in template["fields"] if f["keep"] and is_services(f)), None)
+
+
+def all_services(server: dict, template: dict) -> Optional[dict]:
+    """Every service of the last reading, for the Super Admin's All services tab. None when there is no such list."""
+    field = services_field(template)
+    if server.get("source") != "url" or field is None:
+        return None
+    data = json.loads(server.get("reading") or "{}")
+    others = other_rows(field, data)
+    every = [r["key"] for r in list_rows(field, data) + others]
+    keep = server.get("keep") or {}
+    kept = keep.get(field["id"], [])
+    wide = dict(server, keep=dict(keep, **{field["id"]: every + [k for k in kept if k not in every]}))
+    lst = next(x for tab in display(wide, template) for x in tab["lists"] if x["field"]["id"] == field["id"])
+    for r in lst["rows"]:
+        r["keep"] = r["key"] in kept
+    return dict(lst, complete=OTHER in data)
 
 
 def table_groups(templates: List[dict]) -> List[str]:

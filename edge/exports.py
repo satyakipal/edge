@@ -2,16 +2,12 @@
 import io
 from typing import List
 
-from fpdf import FPDF
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from . import timefmt
+from . import pdf, timefmt
 
-PURPLE = (83, 58, 253)
-INK = (13, 37, 61)
-MUTE = (100, 116, 141)
 TYPES = {"pdf": ("PDF", "application/pdf"),
          "xlsx": ("Excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
 
@@ -29,12 +25,14 @@ def file_name(server: dict, kind: str) -> str:
 
 
 def build(kind: str, server: dict, tabs: List[dict], notes: List[dict]) -> bytes:
-    return (_excel if kind == "xlsx" else _pdf)(server, tabs, notes)
+    if kind == "pdf":
+        return pdf.build(server, core_rows(server), tabs, notes)
+    return _excel(server, tabs, notes)
 
 
 def _excel(server: dict, tabs: List[dict], notes: List[dict]) -> bytes:
     book, used = Workbook(), set()
-    head, fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="533AFD")
+    head, fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="0E2A47")
 
     def sheet(title: str):
         name = "".join(c for c in title if c not in "[]:*?/\\")[:28].strip("'") or "Sheet"
@@ -77,66 +75,3 @@ def _excel(server: dict, tabs: List[dict], notes: List[dict]) -> bytes:
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()
-
-
-def _latin(text) -> str:
-    return str(text).encode("latin-1", "replace").decode("latin-1")
-
-
-class _Doc(FPDF):
-    title_text = ""
-
-    def footer(self):
-        self.set_y(-12)
-        self.set_font("Helvetica", size=8)
-        self.set_text_color(*MUTE)
-        self.cell(0, 6, _latin("%s, page %d of {nb}" % (self.title_text, self.page_no())), align="C")
-
-
-def _pdf(server: dict, tabs: List[dict], notes: List[dict]) -> bytes:
-    pdf = _Doc(orientation="L", format="A4")
-    pdf.title_text = "Edge: " + server["host"]
-    pdf.set_auto_page_break(True, 16)
-    pdf.add_page()
-    pdf.set_font("Helvetica", "B", 18)
-    pdf.set_text_color(*INK)
-    pdf.cell(0, 10, _latin(server["host"]), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("Helvetica", size=9)
-    pdf.set_text_color(*MUTE)
-    pdf.cell(0, 6, _latin("Server details from Edge, made %s" % timefmt.now_local().strftime("%d %b %Y %H:%M ")
-                          + timefmt.label()), new_x="LMARGIN", new_y="NEXT")
-
-    def heading(text):
-        if pdf.get_y() > 175:
-            pdf.add_page()
-        pdf.ln(3)
-        pdf.set_font("Helvetica", "B", 12)
-        pdf.set_text_color(*PURPLE)
-        pdf.cell(0, 8, _latin(text), new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("Helvetica", size=9)
-        pdf.set_text_color(*INK)
-        pdf.set_draw_color(214, 206, 250)
-
-    def grid(rows, widths=None, headings=True):
-        with pdf.table(rows=[[_latin(c) for c in r] for r in rows], col_widths=widths, line_height=5.5,
-                       first_row_as_headings=headings, text_align="LEFT"):
-            pass
-
-    for i, tab in enumerate(tabs):
-        pairs = core_rows(server) if i == 0 else []
-        if pairs:
-            heading("Server")
-            grid(pairs, (30, 70), False)
-        for group, items in tab["groups"]:
-            heading(group)
-            grid([(it["field"]["label"], it["text"]) for it in items], (30, 70), False)
-        for lst in tab["lists"]:
-            heading(lst["field"]["label"])
-            if lst["kept"]:
-                grid([[c["label"] for c in lst["columns"]]] + [[c["text"] for c in r["cells"]] for r in lst["kept"]])
-            else:
-                pdf.cell(0, 6, "None", new_x="LMARGIN", new_y="NEXT")
-    if notes:
-        heading("Notes")
-        grid([("When", "Who", "Note")] + [(timefmt.fmt(n["at"]), n["by_name"], n["text"]) for n in notes], (20, 20, 60))
-    return bytes(pdf.output())

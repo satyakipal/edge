@@ -71,7 +71,9 @@ Look after it with `systemctl status edge-agent` and `journalctl -u edge-agent`.
 | Super Admin | Also add and delete servers, choose which rows to keep, and manage templates, list columns, dropdown lists and users |
 
 - **Overview** is the first tab of a server: CPU, memory by service, disks and ports, drawn from its latest reading.
-- **Services and ports** holds Java, Python, Node.js, Nginx and Geth services, with minimum and maximum memory for Java. System services are left out. Host scripts older than 1.3 still work, but cannot tell most Python and Node.js services apart, so update them.
+- **Services and ports** holds Java, Python, Node.js, Nginx and Geth services, with minimum and maximum memory for Java. New ones that a later reading finds are added by themselves; ones that a Super Admin unticked stay out.
+- **All services** lists everything that runs on the host. Only a Super Admin sees it, and ticks what else belongs in Services and ports. It needs host script 1.4; older scripts still work, but show less.
+- **Download** makes a PDF report or an Excel file with everything on the server's page, except All services.
 - **Templates** decide which fields Edge keeps, their label and tab, and which show in the server list. Make one from any address that answers with JSON. "Standard Linux server" matches the host script.
 - **List columns** decides what the server list shows, for everyone. Open it with "Choose columns" on the list.
 - **Add server through URL:** enter `http://HOST:9105/edge`, choose the template, check the tabs, untick rows to ignore, and save.

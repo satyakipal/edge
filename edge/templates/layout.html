@@ -4,7 +4,7 @@
 {% block body %}
 <div class="shell">
   <aside class="sidebar" aria-label="Main navigation">
-    <a class="brand" href="{{ url_for('servers.index') }}"><span class="brand-mark">{{ m.icon("mark") }}</span><span class="wordmark">{{ app_name|lower }}</span><span class="brand-note">Maintained by DV OPS team</span></a>
+    <a class="brand" href="{{ url_for('servers.index') }}"><img class="brand-logo" src="{{ url_for('static', filename='img/edge-mark-small.png') }}" width="40" height="40" alt=""><span class="wordmark">{{ app_name|lower }}</span><span class="brand-note">Maintained by DV OPS team</span></a>
     <nav class="nav" aria-label="Menus">
       <div class="nav-label">Menus</div>
       <div class="nav-group"><a class="nav-link {{ 'has-active' if active in ('list', 'add') }}" href="{{ url_for('servers.index') }}"><span class="nav-emoji">🖥️</span><span class="nav-text">Server Infrastructure</span></a>

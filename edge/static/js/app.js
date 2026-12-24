@@ -49,7 +49,7 @@
       function count() {
         var n = 0;
         ticks.forEach(function (t) { n += t.checked ? 1 : 0; t.closest("tr").classList.toggle("off", !t.checked); });
-        box.querySelector("[data-count]").textContent = n + " of " + ticks.length + " will be saved. The rest are ignored.";
+        box.querySelector("[data-count]").textContent = n + " of " + ticks.length + " " + (box.dataset.countText || "will be saved. The rest are ignored.");
         if (head) { head.checked = n === ticks.length; head.indeterminate = n > 0 && n < ticks.length; }
       }
       ticks.forEach(function (t) { t.addEventListener("change", count); });

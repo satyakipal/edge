@@ -30,7 +30,7 @@ def build(tabs: List[dict]) -> Optional[dict]:
     services.sort(key=lambda s: (s["order"], -(s["gb"] or 0), s["name"].lower()))
     out = {"cpu": _cpu(values), "memory": _memory(values, services), "services": services,
            "disks": _disks(_rows(tabs, "disks")),
-           "types": [(t, _css(t)) for t in TYPES if any(s["type"] == t for s in services)]}
+           "types": [(t, _css(t)) for t in TYPES + ["Other"] if any(s["type"] == t for s in services)]}
     return out if any((out["cpu"], out["memory"], out["disks"], services)) else None
 
 

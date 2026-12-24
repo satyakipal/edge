@@ -64,8 +64,6 @@ textarea.input{padding:10px 12px}.fields td:first-child,.fields th:first-child{w
 dialog.modal{border:0;border-radius:14px;padding:0;width:min(460px,calc(100vw - 32px));margin:12vh auto auto;box-shadow:0 20px 50px rgba(13,37,61,.25)}dialog.modal::backdrop{background:rgba(13,20,45,.45)}dialog.modal h2{margin:0;font-size:20px}
 .rename{display:flex;gap:6px}.rename .input{min-width:160px}
 .vt td form{display:inline}.pick a.btn{width:max-content}
-/* sign in */
-.login{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--page-bg)}.login .card{width:min(400px,100%);padding:28px}.login .brandline{display:flex;align-items:center;gap:10px;margin-bottom:18px}.login .ff{display:block;margin-top:14px}.login .input{width:100%}.login .btn{width:100%;margin-top:20px}.login h1{margin:0;font-size:22px}
 @media(max-width:700px){.fields code{display:none}}
 /* figures: the theme pulls them together, which makes addresses hard to read */
 .tnum,.ip{letter-spacing:.01em}.lt td.ip,.lt td.ip .sub{font-feature-settings:"tnum";font-weight:400;letter-spacing:.045em}
@@ -84,3 +82,8 @@ dialog.modal{border:0;border-radius:14px;padding:0;width:min(460px,calc(100vw - 
 .ov-chips{display:flex;flex-wrap:wrap;gap:8px}.ov-chips li{border:1px solid var(--c);border-radius:99px;padding:5px 13px;font-size:14px;overflow-wrap:anywhere}.ov-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 0 0;font-size:13px;color:var(--color-ink-mute)}.ov-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
 @media(max-width:1000px){.ovw{grid-template-columns:1fr}}@media(max-width:600px){.tower li{grid-template-columns:44px 1fr auto}.tower small{display:none}}
 .lt.ga td .main:not(.num){white-space:normal;max-width:150px}
+/* The lettering of the logo, for titles */
+.band-title h1.title-line,.form-title h1,.card h2,.ov-panel h2,.formcard h2,dialog.modal h2{font-family:"Montserrat",var(--font-sans);letter-spacing:-.01em}.form-title h1,.card h2,.title-line .t-page{font-weight:600}.title-line .t-parent{font-weight:400}.band-title h1.title-line{font-size:20px}
+.brand-logo{display:block;flex:none;margin:-4px 0 -4px -3px}
+/* error pages */
+.login{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--page-bg)}.login .card{width:min(400px,100%);padding:28px}.login .brandline{display:flex;align-items:center;gap:10px;margin-bottom:18px}.login h1{margin:0;font-size:22px}

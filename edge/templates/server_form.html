@@ -22,7 +22,7 @@
     {% elif is_super_admin %}Change anything except host name and IP address, and tick the rows Edge should keep.
     {% else %}Change the values already here. Only a Super Admin can add or remove rows.{% endif %}</p>
   {% if server.last_error %}<p class="ff-error" role="alert">The last reading failed: {{ server.last_error }}</p>{% endif %}
-  <div class="form-tabs" role="tablist">{% if ov %}<button type="button" role="tab" class="form-tab" data-tab="tab-overview">Overview</button>{% endif %}{% for tab in tabs %}<button type="button" role="tab" class="form-tab" data-tab="tab-{{ loop.index }}">{{ tab.name }}{% if tab.lists and not tab.groups %} ({{ tab.lists|map(attribute="kept")|map("length")|sum }}){% endif %}</button>{% endfor %}<button type="button" role="tab" class="form-tab" data-tab="tab-notes">Notes{% if mode != "new" %} ({{ notes|length }}){% endif %}</button></div>
+  <div class="form-tabs" role="tablist">{% if ov %}<button type="button" role="tab" class="form-tab" data-tab="tab-overview">Overview</button>{% endif %}{% for tab in tabs %}<button type="button" role="tab" class="form-tab" data-tab="tab-{{ loop.index }}">{{ tab.name }}{% if tab.lists and not tab.groups %} ({{ tab.lists|map(attribute="kept")|map("length")|sum }}){% endif %}</button>{% endfor %}{% if every %}<button type="button" role="tab" class="form-tab" data-tab="tab-all">All services ({{ every.rows|length }})</button>{% endif %}<button type="button" role="tab" class="form-tab" data-tab="tab-notes">Notes{% if mode != "new" %} ({{ notes|length }}){% endif %}</button></div>
   {% if ov %}<div class="form-panel" data-panel id="tab-overview" role="tabpanel">{{ overview(ov) }}</div>{% endif %}
   {% for tab in tabs %}<div class="form-panel" data-panel id="tab-{{ loop.index }}" role="tabpanel">
     {% if loop.first %}<div class="group"><h2>Server</h2><div class="form-grid">
@@ -49,6 +49,15 @@
     </div>{% endfor %}
     {% if not tab.groups and not tab.lists and not loop.first %}<p class="muted">Nothing recorded here.</p>{% endif %}
   </div>{% endfor %}
+  {% if every %}<div class="form-panel" data-panel id="tab-all" role="tabpanel">
+    <p class="muted">Everything that ran on this host at its last reading. Only a Super Admin sees this tab. Ticked services appear in Services and ports for everyone.</p>
+    {% if not every.complete %}<p class="ff-error">Only Java, Python, Node.js, Nginx and Geth services are listed, because this reading came from an older host script. Update the script on this host, then press Read host now.</p>{% endif %}
+    {% if every.rows %}<form method="post" action="{{ url_for('servers.services', server_id=server._id) }}" data-busy="Saving…" data-picker data-count-text="in Services and ports">{{ m.csrf() }}<input type="hidden" name="version" value="{{ server.version }}">
+      <div class="picktools"><span class="tnum" data-count></span><button class="btn btn-primary btn-sm" type="submit">Save services</button></div>
+      <div class="table-wrap"><table class="table edit"><thead><tr><th scope="col">In Services and ports</th>{% for c in every.columns %}<th scope="col">{{ c.label }}</th>{% endfor %}</tr></thead><tbody>
+        {% for r in every.rows %}<tr class="{{ 'missing' if r.missing }}"><td class="ck"><input type="checkbox" name="s" value="{{ r.key }}" aria-label="Show {{ r.cells[0].text }} in Services and ports" data-keep {{ "checked" if r.keep }}></td>{% for c in r.cells %}<td class="tnum">{{ c.text if c.raw }}{% if loop.first and r.missing %}<span class="caption warn">Not found at the last reading</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+      </tbody></table></div></form>{% else %}<p class="muted">Nothing recorded here for this server.</p>{% endif %}
+  </div>{% endif %}
   <div class="form-panel notes" data-panel id="tab-notes" role="tabpanel">
     {% if mode == "new" %}<label class="ff"><span class="ff-label">First note (optional)</span><textarea class="input" name="note" rows="3" maxlength="4000">{{ request.form.get("note", "") }}</textarea></label>
     {% else %}{% if can_edit and viewing %}<form method="post" action="{{ url_for('servers.add_note', server_id=server._id) }}" class="comment-new">{{ m.csrf() }}<label class="ff-label" for="note">New note</label><textarea class="input" id="note" name="note" rows="3" maxlength="4000" required placeholder="For example: patching planned for Sunday"></textarea><div><button class="btn btn-secondary" type="submit">Add note</button></div></form>{% elif not viewing %}<p class="muted">Save or cancel your changes to add a note.</p>{% endif %}

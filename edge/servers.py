@@ -127,7 +127,7 @@ class Servers:
         data, old, seen = json.loads(doc["reading"]), json.loads(doc.get("seen") or "{}"), {}
         for f in template["fields"]:
             if f["kind"] == "list" and f["id"] in doc["keep"]:
-                now = {r["key"]: r["cells"] for r in shape.list_rows(f, data)}
+                now = {r["key"]: r["cells"] for r in shape.rows_of(f, data, doc["keep"][f["id"]])}
                 seen[f["id"]] = {k: now.get(k) or (old.get(f["id"]) or {}).get(k, {}) for k in doc["keep"][f["id"]]}
         doc["seen"] = json.dumps(seen)
 
@@ -183,16 +183,55 @@ class Servers:
                     keep = [r["key"] for r in lst["rows"] if r["key"] in ticked]
                     if sorted(keep) != sorted(r["key"] for r in lst["kept"]):
                         changed.append(label)
-                    doc["keep"][fid] = keep
+                    Servers._choose(doc, lst["field"], keep, [r["key"] for r in lst["rows"]])
                 if Servers._row_edits(doc, lst, form, is_admin):
                     changed.append(label)
         return list(dict.fromkeys(changed))
 
     @staticmethod
+    def _choose(doc: dict, field: dict, keep: List[str], shown: List[str]) -> None:
+        """Keep these rows. Services that were left out are remembered, so that a new reading does not add them."""
+        doc["keep"][field["id"]] = keep
+        if shape.is_services(field):
+            out = [k for k in dict.fromkeys(list(doc.get("declined") or []) + shown) if k not in keep]
+            doc["declined"] = out[-shape.MAX_ROWS:]
+
+    def choose_services(self, doc: dict, template: dict, form, user: str) -> bool:
+        """The ticks of the All services tab. False when nothing changed."""
+        every = shape.all_services(doc, template)
+        try:
+            version = int(form.get("version", ""))
+        except ValueError:
+            raise ServerError("Open the server again, then make your changes.")
+        if every is None:
+            raise ServerError("This server has no services list.")
+        ticked, shown = set(form.getlist("s")), [r["key"] for r in every["rows"]]
+        keep = [k for k in shown if k in ticked]
+        if keep == [r["key"] for r in every["rows"] if r["keep"]]:
+            return False
+        self._choose(doc, every["field"], keep, shown)
+        self._save(doc, template, user, version)
+        return True
+
+    @staticmethod
+    def _new_services(doc: dict, field: dict, data: dict) -> None:
+        """Java, Python, Node.js, Nginx and Geth services that start running later are kept by default."""
+        keep = doc["keep"][field["id"]]
+        before = [r["key"] for r in shape.list_rows(field, json.loads(doc["reading"]))]
+        first = bool(doc.get("old_services")) and not data.get("from_old_script")
+        upgrade.new_rows(doc, field, data)
+        now = [r["key"] for r in shape.list_rows(field, data)]
+        if not first:
+            out = set(doc.get("declined") or []) | (set(before) - set(keep))
+            keep += [k for k in now if k not in keep and k not in out]
+        Servers._choose(doc, field, keep, before + now)
+
+    @staticmethod
     def _row_edits(doc: dict, lst: dict, form, is_admin: bool) -> bool:
         fid, touched = lst["field"]["id"], False
         edits = doc["row_edits"].setdefault(fid, {})
-        data = {r["key"]: r["cells"] for r in shape.list_rows(lst["field"], json.loads(doc["reading"]))}
+        data = {r["key"]: r["cells"] for r in shape.rows_of(lst["field"], json.loads(doc["reading"]),
+                                                            doc["keep"].get(fid))}
         for r in lst["rows"] if is_admin else lst["kept"]:
             for c in r["cells"]:
                 cid = c["column"]["id"]
@@ -258,8 +297,8 @@ class Servers:
             # Rows were never chosen for a list the template gained later: keep what is there now.
             if f["kind"] == "list" and f["keep"] and f["id"] not in doc["keep"]:
                 doc["keep"][f["id"]] = [r["key"] for r in shape.list_rows(f, data)]
-            if f["kind"] == "list" and f["keep"]:
-                upgrade.new_rows(doc, f, data)
+            if f["keep"] and shape.is_services(f):
+                self._new_services(doc, f, data)
         doc["reading"], doc["last_read_at"], doc["last_error"] = json.dumps(data), utcnow(), ""
         if now["host"]:
             doc["host"] = now["host"]

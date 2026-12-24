@@ -37,7 +37,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
-VERSION = "1.3"
+VERSION = "1.4"
 SERVICE = "edge-agent"
 FOLDER = os.path.dirname(os.path.abspath(__file__))
 PID_FILE = os.path.join(FOLDER, "edge_agent.pid")
@@ -362,6 +362,26 @@ def shared_memory_mb(pids):
     return total // 1024
 
 
+def user_of(status):
+    """The user a process runs as, from its /proc status."""
+    uid = re.search(r"^Uid:\s+(\d+)", status, re.M)
+    try:
+        return pwd.getpwuid(int(uid.group(1))).pw_name
+    except (KeyError, AttributeError):
+        return uid.group(1) if uid else ""
+
+
+def open_ports(pids, sockets):
+    """(ports, addresses) these processes listen on."""
+    ports, addresses = set(), set()
+    for pid in pids:
+        for inode in socket_inodes(pid):
+            if inode in sockets:
+                addresses.add(sockets[inode][0])
+                ports.add(sockets[inode][1])
+    return ports, addresses
+
+
 def applications():
     """{pid: details} of every Java, Python, Node.js, Nginx and Geth process, except this script."""
     out = {}
@@ -377,11 +397,7 @@ def applications():
         if not kind:
             continue
         parent = re.search(r"^PPid:\s+(\d+)", status, re.M)
-        uid = re.search(r"^Uid:\s+(\d+)", status, re.M)
-        try:
-            user = pwd.getpwuid(int(uid.group(1))).pw_name
-        except (KeyError, AttributeError):
-            user = uid.group(1) if uid else ""
+        user = user_of(status)
         main = bool(parent) and parent.group(1) == "1"  # started by systemd itself
         name = script = ""
         if kind == "Java":
@@ -404,9 +420,8 @@ def applications():
     return out
 
 
-def services():
+def services(apps, sockets):
     """One row for each Java, Python, Node.js, Nginx and Geth program. Worker processes count with their parent."""
-    apps, sockets = applications(), listeners()
 
     def owner(pid):
         """The process that started this worker, when both belong to one program."""
@@ -426,12 +441,8 @@ def services():
         groups.setdefault(owner(pid), []).append(pid)
     rows = []
     for main, pids in groups.items():
-        app, ports, addresses = apps[main], set(), set()
-        for pid in pids:
-            for inode in socket_inodes(pid):
-                if inode in sockets:
-                    addresses.add(sockets[inode][0])
-                    ports.add(sockets[inode][1])
+        app = apps[main]
+        ports, addresses = open_ports(pids, sockets)
         if not app["name"] and not ports:
             continue  # someone's Python or Node.js prompt
         java = app["kind"] == "Java"
@@ -442,6 +453,32 @@ def services():
                      "user": app["user"], "listens_on": ", ".join(sorted(addresses)), "pid": int(main)})
     order = {"Java": 0, "Python": 1, "Node.js": 2, "Nginx": 3, "Geth": 4}
     return sorted(rows, key=lambda r: (order[r["type"]], r["name"].lower(), r["pid"]))
+
+
+def other_services(apps, sockets):
+    """Everything else that runs as a systemd service or listens on a port, with the same details."""
+    app_units = {unit_of(pid) for pid in apps}
+    groups = {}
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        comm, status = read("/proc/%s/comm" % pid).strip(), read("/proc/%s/status" % pid)
+        if pid in apps or not comm or "VmRSS:" not in status:
+            continue
+        unit = unit_of(pid)
+        if unit and unit in app_units:
+            continue  # a helper of a service that is already listed
+        ports, addresses = open_ports([pid], sockets)
+        if not unit and not ports:
+            continue
+        found = groups.setdefault(unit or comm, {"pids": [], "ports": set(), "addresses": set(), "user": ""})
+        found["pids"].append(pid)
+        found["ports"] |= ports
+        found["addresses"] |= addresses
+        if not found["user"] or re.search(r"^PPid:\s+1$", status, re.M):
+            found["user"] = user_of(status)
+    return [{"name": name, "type": "Other", "ports": ", ".join(map(str, sorted(g["ports"]))), "xms_mb": None,
+             "xmx_mb": None, "memory_used_mb": shared_memory_mb(g["pids"]), "user": g["user"],
+             "listens_on": ", ".join(sorted(g["addresses"])), "pid": min(map(int, g["pids"]))}
+            for name, g in sorted(groups.items(), key=lambda item: item[0].lower())]
 
 
 def socket_inodes(pid):
@@ -460,10 +497,11 @@ def socket_inodes(pid):
 
 
 def reading():
+    apps, sockets = applications(), listeners()
     return {
         "agent": {"version": VERSION, "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
         "host": host(), "cpu": cpu(), "memory": memory(), "disks": disks(), "network": network(),
-        "services": services(),
+        "services": services(apps, sockets), "other_services": other_services(apps, sockets),
     }
 
 

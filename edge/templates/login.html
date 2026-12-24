@@ -1,10 +1,8 @@
-{% extends "base.html" %}{% import "macros.html" as m with context %}
-{% block body %}<main class="login"><div class="card">
-  <div class="brandline"><span class="brand-mark">{{ m.icon("mark") }}</span><span class="wordmark">{{ app_name|lower }}</span></div>
+{% extends "auth.html" %}
+{% block form %}<h1>Welcome back</h1><p class="sub">Sign in to continue to {{ app_name|lower }}.</p>
   {% include "flash.html" %}
-  <h1>Sign in</h1>
   <form method="post">{{ m.csrf() }}
     <label class="ff"><span class="ff-label">Username</span><input class="input" name="username" autocomplete="username" required autofocus></label>
     <label class="ff"><span class="ff-label">Password</span><input class="input" type="password" name="password" autocomplete="current-password" required></label>
     <button class="btn btn-primary" type="submit">Sign in</button>
-  </form></div></main>{% endblock %}
+  </form>{% endblock %}

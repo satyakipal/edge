@@ -8,5 +8,5 @@
   {% if ov.cpu.load %}<p class="ov-foot">Load: {% for label, value in ov.cpu.load %}{{ value }} ({{ label }}){% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}</section>{% endif %}
 {% if ov.disks %}<section class="ov-panel"><h2>Disks <small>a wider box is a bigger disk</small></h2><ul class="ov-disks">{% for d in ov.disks %}<li data-grow="{{ d.width }}" class="{{ 'hot' if d.hot }}"><span class="box" aria-hidden="true"><i data-hp="{{ d.percent }}"></i></span><b title="{{ d.mount }}">{{ d.mount }}</b><span class="pc">{{ d.text }}</span><small>{{ d.size }}</small></li>{% endfor %}</ul></section>{% endif %}
 <section class="ov-panel"><h2>Services and ports</h2>{% if ov.services %}<ul class="ov-chips">{% for s in ov.services %}<li class="{{ s.css }}" title="{{ s.type }}{{ ', ' + s.heap if s.heap }}"><b>{{ s.name }}</b> {{ s.ports or "no port" }}</li>{% endfor %}</ul>
-  <p class="ov-key">{% for name, css in ov.types %}<span><i class="{{ css }}"></i>{{ name }}</span>{% endfor %}</p>{% else %}<p class="ov-foot">No Java, Python, Node.js, Nginx or Geth service is kept for this server.</p>{% endif %}</section>
+  <p class="ov-key">{% for name, css in ov.types %}<span><i class="{{ css }}"></i>{{ name }}</span>{% endfor %}</p>{% else %}<p class="ov-foot">No service is kept for this server.</p>{% endif %}</section>
 </div></div>{% endmacro %}

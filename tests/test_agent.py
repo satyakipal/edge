@@ -102,12 +102,14 @@ def test_finds_applications_and_not_system_services(tmp_path):
     try:
         port = app.stdout.readline().decode().strip()
         time.sleep(0.3)
-        rows = agent.services()
+        rows = agent.services(agent.applications(), agent.listeners())
         mine = [r for r in rows if r["name"] == "shop/app.py"]
         assert len(mine) == 1 and mine[0]["type"] == "Python" and mine[0]["ports"] == port  # the forked worker is not a row
         sample = json.loads((Path(__file__).parent.parent / "edge" / "sample_reading.json").read_text())
         assert set(mine[0]) == set(sample["services"][0]) and mine[0]["listens_on"] == "127.0.0.1"
-        assert "sleep" not in str(rows) and "secret" not in str(rows)
+        others = agent.other_services(agent.applications(), agent.listeners())
+        assert "sleep" not in str(rows + others) and "secret" not in str(rows + others)
+        assert "app.py" not in str(others) and others and set(others[0]) == set(rows[0])
     finally:
         subprocess.run(["pkill", "-P", str(app.pid)])
         app.kill(), other.kill()

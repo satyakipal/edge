@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% import "macros.html" as m with context %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">{% endblock %}
+{% block body %}<main class="split">
+  <div class="hero"><div class="bubbles" aria-hidden="true">{% for n in range(1, 9) %}<span class="bubble b{{ n }}"></span>{% endfor %}</div>
+    <span class="logo-badge"><img src="{{ url_for('static', filename='img/edge-mark.png') }}" width="190" height="190" alt=""></span>
+    <span class="wordmark">{{ app_name|lower }}</span><span class="tagline">Server &amp; Infrastructure</span></div>
+  <div class="side"><div class="side-form">{% block form %}{% endblock %}</div></div>
+</main>{% endblock %}
