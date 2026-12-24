@@ -39,31 +39,28 @@ git pull && bash deploy/install.sh
 
 The installer updates the packages and restarts Edge. Settings, users and data are kept.
 
-If `setup/edge_agent.py` changed, copy that one file to each host and run `python3 edge_agent.py restart` there.
+If `setup/edge_agent.py` changed, copy that one file to each host and run `systemctl restart edge-agent` there.
 
-## Start the host script on a host
+## Run the host script on a host
 
 Everything a host needs is in the `setup` directory. Installing Edge writes the token into `setup/settings.env`, so copy the directory from the Edge server and not from GitHub. The host needs Python 3.6 or later and no packages. The Edge server must be able to reach port 9105 on it.
 
 1. On the Edge server, copy the directory to the host:
    ```
-   scp -r /opt/edge/setup root@HOST:/opt/edge-setup
+   ssh root@HOST mkdir -p /opt/edge-setup
+   scp /opt/edge/setup/* root@HOST:/opt/edge-setup/
    ```
 2. If the host has a NAT IP, set `EDGE_AGENT_NAT_IP` in `/opt/edge-setup/settings.env` there. You can also type it in Edge later.
 3. On the host, as root:
    ```
    cd /opt/edge-setup
-   python3 edge_agent.py start
+   python3 edge_agent.py install
    ```
-   It keeps running after you log out, and prints the address to enter in Edge.
-4. To start it again after a reboot, add this line with `crontab -e`:
-   ```
-   @reboot /usr/bin/python3 /opt/edge-setup/edge_agent.py start
-   ```
+   This makes the systemd service `edge-agent`, starts it, and prints the address to enter in Edge. The service starts at boot, and systemd starts it again within seconds if it ever ends.
 
-`stop`, `restart` and `status` work the same way as `start`. `--print` shows what the host reports. The log is `edge_agent.log` in the same directory. The script never sends command lines, because they can hold passwords.
+Look after it with `systemctl status edge-agent` and `journalctl -u edge-agent`. After changing `settings.env`, run `systemctl restart edge-agent`. The service runs from this directory, so keep it. `python3 edge_agent.py --print` shows what the host reports. The script never sends command lines, because they can hold passwords.
 
-**Many hosts.** `deploy/ansible/edge-agent.yml` installs it as a service with its own user instead. The top of the file explains the variables.
+**Many hosts.** `deploy/ansible/edge-agent.yml` does the same on all of them. The top of the file explains the variables.
 
 ## Using Edge
 

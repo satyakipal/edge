@@ -18,29 +18,22 @@
         name: python3
         state: present
 
-    - name: User for the script
-      ansible.builtin.user:
-        name: edge-agent
-        system: true
-        create_home: false
-        shell: /sbin/nologin
-
     - name: Folder
       ansible.builtin.file:
-        path: /opt/edge-agent
+        path: /opt/edge-setup
         state: directory
         mode: "0755"
 
     - name: Script
       ansible.builtin.copy:
         src: ../../setup/edge_agent.py
-        dest: /opt/edge-agent/edge_agent.py
-        mode: "0755"
-      notify: Restart the script
+        dest: /opt/edge-setup/edge_agent.py
+        mode: "0644"
+      notify: Install the service
 
     - name: Settings
       ansible.builtin.copy:
-        dest: /etc/edge-agent.env
+        dest: /opt/edge-setup/settings.env
         mode: "0600"
         content: |
           EDGE_AGENT_TOKEN={{ edge_agent_token }}
@@ -48,25 +41,8 @@
           EDGE_AGENT_PORT={{ edge_agent_port }}
           EDGE_AGENT_NAT_IP={{ edge_nat_ip }}
       no_log: true
-      notify: Restart the script
-
-    - name: Service
-      ansible.builtin.copy:
-        src: edge-agent.service
-        dest: /etc/systemd/system/edge-agent.service
-        mode: "0644"
-      notify: Restart the script
-
-    - name: Running, and started at boot
-      ansible.builtin.systemd:
-        name: edge-agent
-        daemon_reload: true
-        enabled: true
-        state: started
+      notify: Install the service
 
   handlers:
-    - name: Restart the script
-      ansible.builtin.systemd:
-        name: edge-agent
-        daemon_reload: true
-        state: restarted
+    - name: Install the service
+      ansible.builtin.command: python3 /opt/edge-setup/edge_agent.py install

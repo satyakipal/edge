@@ -65,8 +65,8 @@ def test_only_known_callers():
     server.shutdown()
 
 
-def test_start_and_stop(tmp_path):
-    """Copied to a host, the setup directory works with python3 alone."""
+def test_settings_file(tmp_path):
+    """Copied to a host, the setup directory runs with python3 and its settings file alone."""
     import shutil
     import subprocess
     import sys
@@ -74,21 +74,21 @@ def test_start_and_stop(tmp_path):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    script = shutil.copy(agent.__file__, tmp_path)
-
-    def run(command):
-        done = subprocess.run([sys.executable, script, command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
-        return done.returncode, done.stdout.decode()
-
-    assert run("start")[0] == 1 and "EDGE_AGENT_TOKEN" in run("start")[1]  # no settings yet
+    command = [sys.executable, shutil.copy(agent.__file__, tmp_path)]
+    refused = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
+    assert refused.returncode == 1 and b"EDGE_AGENT_TOKEN" in refused.stdout
     (tmp_path / "settings.env").write_text("# note\nEDGE_AGENT_TOKEN=abc\nEDGE_AGENT_PORT=%d\nEDGE_AGENT_NAT_IP=203.0.113.7\n" % port)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE)
     try:
-        code, said = run("start")
-        assert code == 0 and ":%d/edge" % port in said
-        assert run("status")[0] == 0 and "Already running" in run("start")[1]
+        assert b"listening" in process.stdout.readline()
         ask = urllib.request.Request("http://127.0.0.1:%d/edge" % port, headers={"Authorization": "Bearer abc"})
         assert json.load(urllib.request.urlopen(ask))["host"]["nat_ip"] == "203.0.113.7"
-        assert run("restart")[0] == 0
     finally:
-        assert "Stopped" in run("stop")[1]
-    assert run("status")[0] == 1
+        process.terminate()
+        process.wait()
+
+
+def test_service_file():
+    new = agent.unit("/usr/bin/python3", "/opt/edge-setup/edge_agent.py", "/opt/edge-setup/settings.env", 239)
+    assert "Restart=always" in new and "User=edge-agent" in new
+    assert "User=" not in agent.unit("/usr/bin/python3", "/opt/e.py", "/opt/s.env", 219)

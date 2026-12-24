@@ -4,14 +4,11 @@
 It never pushes anything. Edge calls GET /edge when it needs a reading, and the script
 measures the host at that moment. Standard library only, Python 3.6 or newer.
 
-  python3 edge_agent.py start     start it in the background; it keeps running after you log out
-  python3 edge_agent.py stop      stop it
-  python3 edge_agent.py restart   after changing settings.env or replacing this file
-  python3 edge_agent.py status    say whether it runs
+  python3 edge_agent.py install   as root: run it as the systemd service "edge-agent", always on
   python3 edge_agent.py --print   show a reading, without starting anything
-  python3 edge_agent.py           run in this window, e.g. under systemd
+  python3 edge_agent.py           run in this window; the service does this
 
-Start it as root. Another user can only see their own services.
+After changing settings.env or replacing this file: systemctl restart edge-agent
 
 Settings are read from settings.env beside this file. An environment variable of the same name wins.
   EDGE_AGENT_TOKEN   shared secret; the caller must send it as "Authorization: Bearer ..."
@@ -40,10 +37,35 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
-VERSION = "1.1"
+VERSION = "1.2"
+SERVICE = "edge-agent"
 FOLDER = os.path.dirname(os.path.abspath(__file__))
 PID_FILE = os.path.join(FOLDER, "edge_agent.pid")
-LOG_FILE = os.path.join(FOLDER, "edge_agent.log")
+UNIT = """# Edge host script. Written by: python3 edge_agent.py install
+[Unit]
+Description=Edge host script (read-only host details)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+{own_user}CapabilityBoundingSet={rights}
+EnvironmentFile={settings}
+ExecStart={python} {script}
+# Always on: started again after any stop except "systemctl stop", however often it ends.
+Restart=always
+RestartSec=5
+StartLimitInterval=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+MemoryMax=128M
+CPUQuota=25%
+
+[Install]
+WantedBy=multi-user.target
+"""
 GB = 1024.0 ** 3
 LISTEN = "0A"
 REAL_FS = {"ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "nfs", "nfs4", "cifs", "vfat", "gfs2", "ocfs2"}
@@ -386,15 +408,20 @@ def port():
     return int(os.environ.get("EDGE_AGENT_PORT") or 9105)
 
 
-def running():
-    """The process started earlier from this folder, or 0."""
+def stop_background_copy():
+    """Version 1.1 could run without a service. Such a copy would still hold the port."""
     pid = read(PID_FILE).strip()
-    return int(pid) if pid.isdigit() and os.path.abspath(__file__) in arguments(pid) else 0
+    if pid.isdigit() and os.path.abspath(__file__) in arguments(pid):
+        os.kill(int(pid), signal.SIGTERM)
+        time.sleep(1)
+    for path in (PID_FILE, os.path.join(FOLDER, "edge_agent.log")):
+        if os.path.exists(path):
+            os.remove(path)
 
 
 def answers():
-    local = os.environ.get("EDGE_AGENT_BIND") or "127.0.0.1"
-    url = "http://%s:%d/healthz" % ("127.0.0.1" if local == "0.0.0.0" else local, port())
+    bind = os.environ.get("EDGE_AGENT_BIND") or "0.0.0.0"
+    url = "http://%s:%d/healthz" % ("127.0.0.1" if bind == "0.0.0.0" else bind, port())
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         return opener.open(url, timeout=2).status == 200
@@ -402,50 +429,54 @@ def answers():
         return False
 
 
-def start():
-    if running():
-        print("Already running (process %d)." % running())
-    else:
-        with open(LOG_FILE, "w") as log:
-            process = subprocess.Popen([sys.executable, os.path.abspath(__file__)], cwd="/", start_new_session=True,
-                                       stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-        for _ in range(20):
-            time.sleep(0.25)
-            if process.poll() is not None:
-                sys.exit("It did not start:\n" + (read(LOG_FILE).strip().splitlines() or ["no reason given"])[-1])
-            if answers():
-                break
-        else:
-            process.terminate()
-            sys.exit("It started but does not answer. See " + LOG_FILE)
-        with open(PID_FILE, "w") as fh:
-            fh.write(str(process.pid))
-        print("Started (process %d)." % process.pid)
-    print("Enter this address in Edge: http://%s:%d/edge" % (main_ip() or socket.gethostname(), port()))
+def unit(python, script, settings, systemd):
+    """The service file. It runs as its own user where systemd can give that user the two rights it needs."""
+    rights = "CAP_SYS_PTRACE CAP_DAC_READ_SEARCH"  # to see which process owns a port
+    own_user = "User=%s\nGroup=%s\nAmbientCapabilities=%s\n" % (SERVICE, SERVICE, rights) if systemd >= 229 else ""
+    return UNIT.format(python=python, script=script, settings=settings, own_user=own_user, rights=rights)
+
+
+def install():
     if os.geteuid() != 0:
-        print("Note: you are not root, so only services of user %s will be seen." % pwd.getpwuid(os.geteuid()).pw_name)
-
-
-def stop():
-    pid = running()
-    if not pid:
-        print("Not running.")
-        return
-    os.kill(pid, signal.SIGTERM)
-    for _ in range(40):
-        if not running():
+        sys.exit("Run this as root.")
+    script, settings = os.path.abspath(__file__), os.path.join(FOLDER, "settings.env")
+    if re.search(r"\s", script) or FOLDER.startswith(("/root", "/home", "/tmp")):
+        sys.exit("Move this directory to /opt/edge-setup first, then run this again from there.")
+    check_settings()
+    try:
+        systemd = int(re.search(r"\d+", subprocess.check_output(["systemctl", "--version"]).decode()).group())
+    except (OSError, subprocess.CalledProcessError, AttributeError):
+        sys.exit("This host has no systemctl.")
+    stop_background_copy()
+    try:
+        pwd.getpwnam(SERVICE)
+    except KeyError:
+        subprocess.check_call(["useradd", "--system", "--no-create-home", "--shell", "/sbin/nologin", SERVICE])
+    os.chmod(FOLDER, 0o755)
+    os.chmod(script, 0o644)
+    os.chmod(settings, 0o600)
+    path = "/etc/systemd/system/%s.service" % SERVICE
+    with open(path, "w") as fh:
+        fh.write(unit(sys.executable, script, settings, systemd))
+    os.chmod(path, 0o644)
+    if os.path.exists("/usr/sbin/restorecon"):
+        subprocess.call(["/usr/sbin/restorecon", "-R", FOLDER, path])
+    for command in (["daemon-reload"], ["enable", "--quiet", SERVICE], ["restart", SERVICE]):
+        subprocess.check_call(["systemctl"] + command)
+    for _ in range(20):
+        time.sleep(0.5)
+        if answers() and subprocess.call(["systemctl", "is-active", "--quiet", SERVICE]) == 0:
             break
-        time.sleep(0.1)
     else:
-        sys.exit("Process %d did not stop." % pid)
-    os.remove(PID_FILE)
-    print("Stopped.")
+        subprocess.call(["journalctl", "-u", SERVICE, "-n", "15", "--no-pager"])
+        sys.exit("The service does not answer. Its log is above.")
+    print("The service %s is active, and starts by itself at boot." % SERVICE)
+    print("Enter this address in Edge: http://%s:%d/edge" % (main_ip() or socket.gethostname(), port()))
 
 
-def status():
-    pid = running()
-    print("Running (process %d)." % pid if pid else "Not running.")
-    sys.exit(0 if pid else 1)
+def check_settings():
+    if not os.environ.get("EDGE_AGENT_TOKEN") and not allowed_networks():
+        sys.exit("Set EDGE_AGENT_TOKEN in settings.env first, so that not everyone can read this host.")
 
 
 def main():
@@ -453,13 +484,10 @@ def main():
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "--print":
         print(json.dumps(reading(), indent=2))
-    elif command == "restart":
-        stop()
-        start()
-    elif command in ("start", "stop", "status"):
-        {"start": start, "stop": stop, "status": status}[command]()
+    elif command == "install":
+        install()
     elif command:
-        sys.exit("Use: python3 edge_agent.py start, stop, restart, status or --print")
+        sys.exit("Use: python3 edge_agent.py install. Then: systemctl status edge-agent")
     else:
         serve()
 
@@ -467,11 +495,11 @@ def main():
 def serve():
     Handler.token = os.environ.get("EDGE_AGENT_TOKEN", "").strip()
     Handler.networks = allowed_networks()
-    if not Handler.token and not Handler.networks:
-        sys.exit("Set EDGE_AGENT_TOKEN in settings.env first, so that not everyone can read this host.")
+    check_settings()
     bind = (os.environ.get("EDGE_AGENT_BIND") or "0.0.0.0", port())
+    server = Server(bind, Handler)
     print("edge-agent %s listening on %s:%d" % ((VERSION,) + bind), flush=True)
-    Server(bind, Handler).serve_forever()
+    server.serve_forever()
 
 
 if __name__ == "__main__":

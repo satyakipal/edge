@@ -73,7 +73,7 @@ agent, path = load_config()["agent"], "setup/settings.env"
 if os.path.exists(path):
     lines = open(path, encoding="utf-8").read().splitlines()
 else:
-    lines = ["# Settings of the Edge host script. Restart it after a change: python3 edge_agent.py restart",
+    lines = ["# Settings of the Edge host script. After a change: systemctl restart edge-agent",
              "EDGE_AGENT_TOKEN=", "EDGE_AGENT_PORT=%s" % agent["port"],
              "# This host's NAT IP, if it has one. A host cannot find it by itself.", "EDGE_AGENT_NAT_IP="]
 lines = ["EDGE_AGENT_TOKEN=" + agent["token"] if l.startswith("EDGE_AGENT_TOKEN=") else l for l in lines]
