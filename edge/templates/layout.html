@@ -9,6 +9,8 @@
       <div class="nav-label">Menus</div>
       <div class="nav-group"><a class="nav-link {{ 'has-active' if active in ('list', 'add') }}" href="{{ url_for('servers.index') }}"><span class="nav-emoji">🖥️</span><span class="nav-text">Server Infrastructure</span></a>
         <div class="nav-children">{{ child("list", "servers.index", "📋", "List servers") }}{% if is_super_admin %}{{ child("add", "servers.choose", "➕", "Add server") }}{% endif %}</div></div>
+      <div class="nav-group"><a class="nav-link {{ 'has-active' if active in ('domains', 'domain_add') }}" href="{{ url_for('domains.index') }}"><span class="nav-emoji">🌐</span><span class="nav-text">Domain Hub</span></a>
+        <div class="nav-children">{{ child("domains", "domains.index", "🏠", "Overview") }}{% if can_edit %}{{ child("domain_add", "domains.add", "➕", "Add domain") }}{% endif %}</div></div>
       <div class="nav-group"><a class="nav-link {{ 'active' if active == 'artifacts' }}" href="{{ url_for('documents.index') }}" {% if active == "artifacts" %}aria-current="page"{% endif %}><span class="nav-emoji">📁</span><span class="nav-text">Artifacts</span></a></div>
       {% if is_super_admin %}
       <div class="nav-group"><a class="nav-link {{ 'has-active' if active in ('templates', 'columns', 'lists', 'users', 'audit') }}" href="{{ url_for('admin.templates') }}"><span class="nav-emoji">⚙️</span><span class="nav-text">Administration</span></a>
@@ -20,7 +22,7 @@
   <main class="workspace">
     <header class="band"><div class="band-row">
       {% block back %}{% endblock %}
-      <div class="band-title"><h1 class="title-line"><span class="t-parent">{% if active in ('list', 'add') %}🖥️ Server Infrastructure{% elif active == 'artifacts' %}📁 Artifacts{% elif active == 'search' %}🔎 Search{% elif active %}⚙️ Administration{% else %}{{ app_name }}{% endif %}</span><span class="t-sep" aria-hidden="true">/</span><span class="t-page">{{ page_title }}</span></h1></div>
+      <div class="band-title"><h1 class="title-line"><span class="t-parent">{% if active in ('list', 'add') %}🖥️ Server Infrastructure{% elif active in ('domains', 'domain_add') %}🌐 Domain Hub{% elif active == 'artifacts' %}📁 Artifacts{% elif active == 'search' %}🔎 Search{% elif active %}⚙️ Administration{% else %}{{ app_name }}{% endif %}</span><span class="t-sep" aria-hidden="true">/</span><span class="t-page">{{ page_title }}</span></h1></div>
       <div class="topbar"><form class="topsearch" method="get" action="{{ url_for('documents.find') }}" role="search">{{ m.icon("search") }}<input class="input" type="search" name="q" value="{{ q if active == 'search' }}" placeholder="Search everything" aria-label="Search everything in Edge"></form><details class="usermenu"><summary class="user-chip"><span class="avatar sm">{{ initials(current_user.display_name) }}</span><span class="user-chip-text"><span class="user-chip-name">{{ current_user.display_name }}</span><span class="user-chip-role">{{ current_user.role_label }}</span></span></summary>
         <div class="menu"><a href="{{ url_for('auth.password') }}">Change password</a><form method="post" action="{{ url_for('auth.logout') }}">{{ m.csrf() }}<button type="submit">Sign out</button></form></div></details></div>
     </div></header>

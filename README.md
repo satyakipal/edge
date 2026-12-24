@@ -1,6 +1,6 @@
 # Edge
 
-Edge tracks the details of every server: host, CPU, memory, disks, network, and the Java, Python, Node.js, Nginx and Geth services with their ports and memory. A small Python script on each host answers when Edge asks. Nothing is pushed.
+Edge tracks servers and domains. For every server it keeps the details: host, CPU, memory, disks, network, and the Java, Python, Node.js, Nginx and Geth services with their ports and memory. A small Python script on each host answers when Edge asks. Nothing is pushed. For every domain it keeps the routing and the certificate's expiry date.
 
 Edge uses its own MongoDB database, `edge`. It can sit on the same MongoDB server as Pulse, but it never opens Pulse's database.
 
@@ -66,9 +66,9 @@ Look after it with `systemctl status edge-agent` and `journalctl -u edge-agent`.
 
 | Role | Can do |
 |---|---|
-| Viewer | See the list, each server and its documents, download, export and email |
-| Editor | Also change values, add notes, upload documents, delete their own uploads, and ask a host for a new reading |
-| Super Admin | Also add and delete servers, delete any document, choose which rows to keep, and manage templates, list columns, dropdown lists and users |
+| Viewer | See the list, each server and its documents, and all domains, download, export and email |
+| Editor | Also add and change domains, check certificates, change values, add notes, upload documents, delete their own uploads, and ask a host for a new reading |
+| Super Admin | Also add and delete servers, delete domains, delete any document, choose which rows to keep, and manage templates, list columns, dropdown lists and users |
 
 - **Overview** is the first tab of a server: CPU, memory by service, disks and ports, drawn from its latest reading.
 - **Services and ports** holds Java, Python, Node.js, Nginx and Geth services, with minimum and maximum memory for Java. New ones that a later reading finds are added by themselves; ones that a Super Admin unticked stay out.
@@ -78,7 +78,9 @@ Look after it with `systemctl status edge-agent` and `journalctl -u edge-agent`.
 - **Mark as terminated**, at the bottom of a server's page, is for a Super Admin. The row turns light red, Edge stops reading the host, and nothing is deleted. **Restore server** undoes it.
 - **Export to Excel** on the list holds every server that the search and filters let through: one row each, and a sheet each for disks, services and other lists.
 - **Documents** is a tab of each server, and **Artifacts** lists the documents of all servers. Files can be up to 25 MB. They are kept in the `edge` database, so back that up; updates do not touch them.
-- **Search everything**, at the top, looks in servers, services, ports, details, documents and notes. Only a Super Admin also finds what is in All services, templates and users.
+- **Domain Hub** shows when the certificate of every domain expires, and flags expired ones and those without data. Open an environment for the routing table, which can be copied. A domain name can exist only once.
+- **Certificates** are read by connecting to each domain from the Edge server, when it is added, once a day, and with "Check certificates now". For a domain that Edge cannot reach, type the expiry date. The typed date goes once Edge can read the certificate, unless the domain is set to "A person, always". For certificates of a company authority, set `agent.ca_file`.
+- **Search everything**, at the top, looks in servers, domains, services, ports, details, documents and notes. Only a Super Admin also finds what is in All services, templates and users.
 - **Templates** decide which fields Edge keeps, their label and tab, and which show in the server list. Make one from any address that answers with JSON. "Standard Linux server" matches the host script.
 - **List columns** decides what the server list shows, for everyone. Open it with "Choose columns" on the list.
 - **Add server through URL:** enter `http://HOST:9105/edge`, choose the template, check the tabs, untick rows to ignore, and save.

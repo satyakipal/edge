@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% import "domain_parts.html" as p with context %}
+{% block strip %}{{ p.strip("", q, rows|length, total) }}{% endblock %}
+{% block content %}
+{% if not total %}<div class="card"><div class="empty"><h2>No domains yet</h2>{% if can_edit %}<p class="muted">Add a domain, and Edge reads its certificate.</p><a class="btn btn-primary" href="{{ url_for('domains.add') }}">Add the first domain</a>{% else %}<p class="muted">Editors add the domains.</p>{% endif %}</div></div>
+{% elif not rows %}<div class="card"><div class="empty"><h2>No domains match</h2><p class="muted">Try part of the name, an IP address or a server name.</p></div></div>
+{% else %}{% if expired or missing %}<div class="flags">
+  {% if expired %}<section class="flagbox bad"><h2>{{ p.mark("bad") }}{{ expired|length }} expired</h2><ul>{% for d in expired %}<li><a href="{{ url_for('domains.view', domain_id=d._id) }}">{{ d.address }}</a><span>{{ d.environment }}, {{ d.expiry.text|lower }}</span></li>{% endfor %}</ul></section>{% endif %}
+  {% if missing %}<section class="flagbox none"><h2>{{ p.mark("none") }}{{ missing|length }} without certificate data</h2><ul>{% for d in missing %}<li><a href="{{ url_for('domains.view', domain_id=d._id) }}">{{ d.address }}</a><span>{{ d.environment }}, {{ d.expiry.how }}{% if can_edit %}. <a href="{{ url_for('domains.edit', domain_id=d._id) }}">Type the date</a>{% endif %}</span></li>{% endfor %}</ul></section>{% endif %}</div>{% endif %}
+<div class="card"><h2>When each certificate expires</h2>{{ p.key(red, amber) }}
+  <div class="tl-scroll"><div class="tl">
+    <div class="tl-row tl-head"><span>Domain</span><div class="tl-track" aria-hidden="true"><span class="tl-gone">Expired</span><span class="tl-now" data-x="{{ line.today }}">Today</span>{% for t in line.months %}<span data-x="{{ t.x }}">{{ t.text }}</span>{% endfor %}</div><span>Certificate</span></div>
+    {% for group in line.groups %}<div class="tl-env"><h3>{{ group.name }}</h3><span class="muted">{{ group.rows|length }} domain{{ "" if group.rows|length == 1 else "s" }}</span><a href="{{ url_for('domains.environment', env=group.name) }}">Open {{ group.name }} →</a></div>
+    {% for d in group.rows %}<div class="tl-row {{ d.expiry.state }}"><div class="tl-name">{{ p.name(d) }}</div>
+      <div class="tl-track" aria-hidden="true">{% for t in line.months %}<i class="tl-line" data-x="{{ t.x }}"></i>{% endfor %}<i class="tl-line now" data-x="{{ line.today }}"></i>
+        {% if d.bar.kind == "none" %}<span class="tl-none" data-x="{{ line.today }}">No certificate data</span>{% elif d.bar.kind == "gone" %}<i class="tl-dot" data-x="{{ d.bar.x }}">✕</i>{% else %}<i class="tl-bar {{ 'more' if d.bar.kind == 'beyond' }}" data-x="{{ line.today }}" data-w="{{ d.bar.width }}"></i>{% endif %}</div>
+      <div class="tl-when">{{ p.pill(d.expiry) }}<span class="sub">{% if d.expiry.on %}{{ d.expiry.on.strftime("%d %b %Y") }}, {% endif %}{{ d.expiry.how }}</span></div></div>{% endfor %}{% endfor %}
+  </div></div></div>{% endif %}
+{% endblock %}

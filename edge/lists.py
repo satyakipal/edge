@@ -5,6 +5,7 @@ A value is {"value": "Tomcat", "parent": "Application"}; parent is used by Serve
 from typing import Dict, List, Optional
 
 from .db import oid
+from .domains import Domains
 
 TYPE, SUB, ENV, OWNER = "Server type", "Server sub type", "Environment", "Owner team"
 # Lists the server form always uses, and the server field that stores the value.
@@ -92,12 +93,13 @@ class Lists:
         return value
 
     def used_by(self, doc: dict, value: str, parent: str = "") -> int:
-        """How many servers use this value."""
+        """How many servers and domains use this value."""
         if doc["name"] in SERVER_FIELD:
             query = {SERVER_FIELD[doc["name"]]: value}
             if doc["name"] == SUB:
                 query["server_type"] = parent
-            return self.db.servers.count_documents(query)
+            domains = self.db.domains.count_documents(query) if doc["name"] == ENV else 0
+            return self.db.servers.count_documents(query) + domains
         fids = self._own_fields(doc["name"])
         return self.db.servers.count_documents({"$or": [{"edits." + f: value} for f in fids]}) if fids else 0
 
@@ -119,6 +121,8 @@ class Lists:
             if doc["name"] == SUB:
                 query["server_type"] = parent
             self.db.servers.update_many(query, {"$set": {field: new}, "$inc": {"version": 1}})
+            if doc["name"] == ENV:
+                self._rename_in_domains(old, new)
             if field in ("server_type", "sub_type"):
                 self.db.templates.update_many(query, {"$set": {field: new}})
             if doc["name"] == TYPE:
@@ -128,10 +132,16 @@ class Lists:
             self.db.servers.update_many({"edits." + fid: old}, {"$set": {"edits." + fid: new}, "$inc": {"version": 1}})
         return new
 
+    def _rename_in_domains(self, old: str, new: str) -> None:
+        for d in self.db.domains.find({"environment": old}):
+            d["environment"] = new
+            self.db.domains.update_one({"_id": d["_id"]}, {"$set": {"environment": new, "search": Domains.search_text(d)},
+                                                           "$inc": {"version": 1}})
+
     def remove(self, doc: dict, value: str, parent: str = "") -> None:
         used = self.used_by(doc, value, parent)
         if used:
-            raise ListError("%s is used by %d server%s, so it can be renamed but not removed."
+            raise ListError("%s is used %d time%s, so it can be renamed but not removed."
                             % (value, used, "" if used == 1 else "s"))
         if doc["name"] == TYPE and self.entries(self.named(SUB), value):
             raise ListError("Remove the sub types of %s first." % value)

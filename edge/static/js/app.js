@@ -44,6 +44,7 @@
     /* Sizes in the Overview tab. Inline styles are blocked, so they arrive as data. */
     each("[data-h]", function (el) { el.style.height = el.dataset.h + "px"; });
     each("[data-w]", function (el) { el.style.width = el.dataset.w + "%"; });
+    each("[data-x]", function (el) { el.style.left = el.dataset.x + "%"; });
     each("[data-hp]", function (el) { el.style.height = el.dataset.hp + "%"; });
     each("[data-grow]", function (el) { el.style.flexGrow = el.dataset.grow; });
 
@@ -132,6 +133,30 @@
         input.reportValidity();
         var name = input.form.querySelector("[name=name]");
         if (file && name && !name.value) { name.value = file.name.replace(/\.[^.]+$/, ""); }
+      });
+    });
+
+    /* Copy a table, to paste in Excel, Word or an email. Works without https, where the clipboard API is missing. */
+    each("[data-copy-table]", function (b) {
+      var label = b.textContent;
+      b.addEventListener("click", function () {
+        var copy = document.getElementById(b.dataset.copyTable).cloneNode(true), area = document.createElement("div");
+        copy.removeAttribute("id");
+        copy.border = "1";
+        each("[aria-hidden]", function (el) { el.remove(); }, copy);
+        each("a", function (el) { el.replaceWith(document.createTextNode(el.textContent)); }, copy);
+        area.className = "copy-area";
+        area.appendChild(copy);
+        document.body.appendChild(area);
+        var range = document.createRange(), selection = window.getSelection();
+        range.selectNode(copy);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        var done = document.execCommand("copy");
+        selection.removeAllRanges();
+        area.remove();
+        b.textContent = done ? "Copied" : "Could not copy";
+        setTimeout(function () { b.textContent = label; }, 2000);
       });
     });
 

@@ -1,4 +1,4 @@
-"""The search box at the top: servers, their services and details, notes, documents and, for a Super Admin, the rest."""
+"""The search box at the top: servers, their services and details, domains, notes, documents and, for a Super Admin, the rest."""
 import re
 from typing import List
 
@@ -6,6 +6,7 @@ from flask import url_for
 
 from . import names, shape
 from .documents import Documents, matching
+from .domains import Domains
 
 MOST = 25        # results shown in one group
 SERVERS = 300    # servers looked into
@@ -20,7 +21,7 @@ def run(db, q: str, admin: bool) -> List[dict]:
     terms = words(q)
     if not terms:
         return []
-    groups = {t: [] for t in ("Servers", "Services and ports", "All services", "Server details", "Documents", "Notes", "Administration")}
+    groups = {t: [] for t in ("Servers", "Services and ports", "All services", "Server details", "Domains", "Documents", "Notes", "Administration")}
     templates = {t["_id"]: t for t in db.templates.find()}
     text = "search_all" if admin else "search"  # what else runs on a host is for a Super Admin only
 
@@ -54,6 +55,9 @@ def run(db, q: str, admin: bool) -> List[dict]:
             if not r["keep"] and hit(_text(r), whole):
                 groups["All services"].append({"title": _text(r, 1), "sub": ", ".join([name, _text(r, 0, 1)]), "url": link("tab-all")})
 
+    for d in Domains(db).find(terms):
+        groups["Domains"].append({"title": d["address"], "sub": ", ".join(filter(None, [d["environment"], d["note"], d["expiry"]["text"]])),
+                                  "url": url_for("domains.view", domain_id=d["_id"])})
     for d in Documents(db).find(terms, limit=MOST * 4):
         groups["Documents"].append({"title": d["name"], "sub": "%s, %s" % (names.label(d["server"]), d["file_name"]),
                                     "url": url_for("servers.view", server_id=d["server_id"], _anchor="tab-documents")})

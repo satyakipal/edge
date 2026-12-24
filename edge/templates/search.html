@@ -3,5 +3,5 @@
 {% if groups %}{% for g in groups %}<div class="card formcard results"><h2>{{ g.title }} <span class="caption tnum">{{ g["items"]|length + (g.more if g.more > 0 else 0) }}</span></h2>
   <ul>{% for r in g["items"] %}<li><a href="{{ r.url }}"><b>{{ r.title }}</b><span class="sub">{{ r.sub }}</span></a></li>{% endfor %}</ul>
   {% if g.more > 0 %}<p class="muted">The first {{ g["items"]|length }} are shown. Add a word to narrow the search.</p>{% endif %}</div>{% endfor %}
-{% else %}<div class="card empty"><h2>{{ "Nothing found" if q else "Search Edge" }}</h2><p class="muted">{% if q %}Nothing matches “{{ q }}”. {% endif %}Type a server name, IP address, service, port, note or document name.</p></div>{% endif %}
+{% else %}<div class="card empty"><h2>{{ "Nothing found" if q else "Search Edge" }}</h2><p class="muted">{% if q %}Nothing matches “{{ q }}”. {% endif %}Type a server name, domain, IP address, service, port, note or document name.</p></div>{% endif %}
 {% endblock %}

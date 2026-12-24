@@ -1,0 +1,13 @@
+{% import "macros.html" as m with context %}
+{% macro mark(state) %}<b aria-hidden="true">{{ {"ok": "✓", "soon": "!", "bad": "✕", "none": "?"}[state] }}</b>{% endmacro %}
+{% macro pill(e) %}<span class="days {{ e.state }}">{{ mark(e.state) }}{{ e.text }}</span>{% endmacro %}
+{% macro name(d) %}<a class="link-btn host" href="{{ url_for('domains.view', domain_id=d._id) }}">{{ d.address }}</a>{% if d.note %}<span class="sub">{{ d.note }}</span>{% endif %}{% endmacro %}
+{% macro key(red, amber) %}<p class="days-key"><span class="days ok">{{ mark("ok") }}More than {{ amber }} days</span><span class="days soon">{{ mark("soon") }}{{ red + 1 }} to {{ amber }} days</span><span class="days bad">{{ mark("bad") }}{{ red }} days or less, or expired</span><span class="days none">{{ mark("none") }}No date</span></p>{% endmacro %}
+{% macro strip(env, q, shown, total) %}{% set here = url_for("domains.environment", env=env) if env else url_for("domains.index") %}
+<div class="filter-strip"><form method="get" role="search">{% if env %}<input type="hidden" name="env" value="{{ env }}">{% endif %}
+  <div class="search">{{ m.icon("search") }}<input class="input" type="search" name="q" value="{{ q }}" placeholder="Search domain, IP or server" aria-label="Search domains"></div>
+  <button class="btn btn-secondary" type="submit">Search</button>{% if q %}<a class="btn btn-ghost" href="{{ here }}">Clear</a>{% endif %}
+  <span class="count tnum">Showing {{ shown }} of {{ total }}</span></form>
+  {% if shown %}<a class="btn btn-secondary" href="{{ url_for('domains.export', env=env or None, q=q or None) }}">Export to Excel</a>{% endif %}
+  {% if can_edit and total %}<form method="post" action="{{ url_for('domains.check_all') }}" data-busy="Checking…">{{ m.csrf() }}<input type="hidden" name="env" value="{{ env }}"><button class="btn btn-secondary" type="submit">Check certificates now</button></form>{% endif %}
+  {% if can_edit %}<a class="btn btn-primary" href="{{ url_for('domains.add', env=env or None) }}">Add domain</a>{% endif %}</div>{% endmacro %}
